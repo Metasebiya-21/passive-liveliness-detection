@@ -6,3 +6,4 @@ data/
 .env
 var/
 .ipynb_checkpoints/
+saved_logs/
