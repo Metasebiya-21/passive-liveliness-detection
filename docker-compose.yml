@@ -34,6 +34,11 @@ services:
     depends_on:
       redis: {condition: service_healthy}
 
+  uploads-init:  # a new volume is root-owned; tusd runs as uid 1000. Any small local image with chown will do.
+    image: redis:7.4-alpine
+    entrypoint: ["chown", "1000:1000", "/srv/tusd-data/data"]
+    volumes: ["uploads:/srv/tusd-data/data"]
+
   tusd:
     image: tusproject/tusd:v2.10.3
     command:
@@ -42,7 +47,9 @@ services:
       - -hooks-http=http://api:8000/hooks/tus
       - -hooks-enabled-events=pre-create,post-receive,post-finish,post-terminate
     volumes: ["uploads:/srv/tusd-data/data"]
-    depends_on: [api]
+    depends_on:
+      api: {condition: service_started}
+      uploads-init: {condition: service_completed_successfully}
 
 volumes:
   uploads:   # tusd writes, api and worker read

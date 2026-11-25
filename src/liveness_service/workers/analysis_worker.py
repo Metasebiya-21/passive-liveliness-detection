@@ -16,7 +16,9 @@ from liveness_service.services.analysis import AnalysisService
 from liveness_service.services.sessions import SessionService
 
 logger = logging.getLogger(__name__)
-POLL_SECONDS = 5  # how often the loop wakes up to check for shutdown while the queue is empty
+# how often the loop wakes up while the queue is empty. Must stay below the Redis client's socket_timeout
+# (redis-py default 5 s): BRPOP blocks on the socket, and a longer block is read as a timeout and kills the worker.
+POLL_SECONDS = 2
 
 
 async def run():
