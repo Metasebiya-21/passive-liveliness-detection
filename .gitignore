@@ -12,6 +12,7 @@ saved_logs/
 *.png
 *.jpg
 *.zip
+*.gif
 .DS_Store
 datasets/*
 datasets/README.md
