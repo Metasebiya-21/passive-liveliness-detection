@@ -9,3 +9,8 @@ var/
 saved_logs/
 datasets/*
 !datasets/README.md
+images/logo.jpg
+images/demo.gif
+images/设置阈值.png
+images/静默活体APK.jpeg
+images/sample/*_result.jpg
