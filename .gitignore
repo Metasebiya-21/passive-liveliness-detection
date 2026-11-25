@@ -7,3 +7,5 @@ data/
 var/
 .ipynb_checkpoints/
 saved_logs/
+datasets/*
+!datasets/README.md
