@@ -1,0 +1,15 @@
+.idea
+.venv/
+__pycache__/
+.pytest_cache/
+data/
+.env
+var/
+.ipynb_checkpoints/
+saved_logs/
+*.mp4
+*.MOV
+*.png
+*.jpg
+*.zip
+.DS_Store
