@@ -1,4 +1,4 @@
-"""What tusd POSTs to /tusd/hooks (tusd v2 HTTP hooks). Unknown fields are ignored."""
+"""What tusd POSTs to /hooks/tus (tusd v2 HTTP hooks). Unknown fields are ignored."""
 from pydantic import BaseModel, Field
 
 

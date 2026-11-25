@@ -1,4 +1,4 @@
-"""What /tusd/hooks answers tusd (tusd v2 HTTP hooks). Unset fields are left out of the JSON."""
+"""What /hooks/tus answers tusd (tusd v2 HTTP hooks). Unset fields are left out of the JSON."""
 from pydantic import BaseModel
 
 
