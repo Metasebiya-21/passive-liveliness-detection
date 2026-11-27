@@ -227,6 +227,52 @@ def test_analysis_without_display_log_asks_for_retry(client, tmp_path):
     assert status == {"status": "done", "decision": "retry"}
 
 
+class FakeStorage:
+    def __init__(self, fail=False):
+        self.uploads, self.fail = [], fail
+
+    async def upload_file(self, path, key, metadata):
+        if self.fail:
+            raise OSError("s3 down")
+        self.uploads.append((path.read_bytes(), key, metadata))
+
+
+@pytest.mark.parametrize("s3_fails", [False, True])
+def test_video_moves_to_s3_after_analysis(client, tmp_path, s3_fails):
+    session = create(client)
+    hook(client, "pre-create", session)
+    hook(client, "post-finish", session, "up5", Offset=10, Size=10)
+    settings = client.app.state.sessions.settings
+    settings.tusd_data_dir.mkdir(parents=True, exist_ok=True)
+    (settings.tusd_data_dir / "up5").write_bytes(b"video")
+    deleted = []
+    tusd = httpx.AsyncClient(
+        base_url="http://tusd:8080/files/",
+        transport=httpx.MockTransport(lambda r: deleted.append((r.method, r.url.path)) or httpx.Response(204)),
+    )
+    storage = FakeStorage(fail=s3_fails)
+    service = AnalysisService(
+        client.app.state.sessions.repo,
+        client.app.state.sessions,
+        SQLiteAuditStore(tmp_path / "audit.sqlite3"),
+        settings,
+        None,
+        storage,
+        tusd,
+    )
+    client.portal.call(service.run, {"session_id": session["session_id"], "upload_id": "up5"})
+
+    status = client.get(f"{SESSIONS}/{session['session_id']}", headers=auth(session["token"])).json()
+    assert status["status"] == "done"  # the decision never depends on archiving
+    if s3_fails:
+        assert deleted == []  # tusd keeps the only copy
+    else:
+        assert storage.uploads == [
+            (b"video", f"captures/{session['session_id']}", {"decision": "retry", "outcome": "", "upload_id": "up5"})
+        ]
+        assert deleted == [("DELETE", "/files/up5")]
+
+
 def test_terminated_upload_ends_with_retry(client):
     session = create(client)
     hook(client, "pre-create", session)

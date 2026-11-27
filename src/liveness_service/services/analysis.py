@@ -4,6 +4,8 @@ import asyncio
 import logging
 import time
 
+import httpx
+
 from liveness_service.enums import Decision, SessionStatus
 from liveness_service.exceptions import VideoUnreadableError
 from liveness_service.ml.colour_challenge.signals import ShownStep, VerifierConfig
@@ -37,12 +39,14 @@ def shown_steps(session):
 
 
 class AnalysisService:
-    def __init__(self, repository, sessions, audit_store, settings, regions):
+    def __init__(self, repository, sessions, audit_store, settings, regions, storage=None, tusd=None):
         self.repo = repository
         self.sessions = sessions
         self.audit = audit_store
         self.settings = settings
         self.regions = regions  # FaceRegions (YuNet), loaded once per worker
+        self.storage = storage  # AsyncS3Client, or None to leave videos with tusd
+        self.tusd = tusd  # httpx client on tusd (tusd_client.create_client), deletes archived uploads
 
     async def run(self, job):
         session_id, upload_id = job["session_id"], job["upload_id"]
@@ -89,3 +93,25 @@ class AnalysisService:
         )
         await self.sessions.finish(session_id, decision, result, status=status)
         logger.info("liveness session %s: %s", session_id, decision)  # decision only; scores are in the audit
+        await self._archive(session_id, upload_id, decision, result["outcome"])  # after the client has its answer
+
+    async def _archive(self, session_id, upload_id, decision, outcome):
+        """Move the video to S3 for later use, then have tusd delete its copy. Failures never touch the decision:
+        the video then stays with tusd."""
+        path = self.settings.tusd_data_dir / upload_id
+        if self.storage is None or not path.exists():
+            return
+        key = f"{self.settings.s3_prefix}{session_id}"
+        try:
+            await self.storage.upload_file(
+                path, key, {"decision": str(decision), "outcome": outcome or "", "upload_id": upload_id}
+            )
+        except Exception:
+            logger.exception("archiving the video of session %s failed; tusd keeps it", session_id)
+            return
+        try:  # tus termination: tusd removes the file and its .info (post-terminate is a no-op on a finished session)
+            response = await self.tusd.delete(upload_id, headers={"Tus-Resumable": "1.0.0"})
+            if response.status_code != 204:
+                logger.warning("tusd kept upload %s after archiving: HTTP %s", upload_id, response.status_code)
+        except httpx.HTTPError:
+            logger.exception("tusd kept upload %s after archiving", upload_id)
