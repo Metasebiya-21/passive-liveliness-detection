@@ -235,6 +235,36 @@ def test_terminated_upload_ends_with_retry(client):
     assert status == {"status": "failed", "decision": "retry"}
 
 
+def test_stream_of_a_failed_session_ends_with_done(client):
+    """A session that fails between open_events and subscribing must still end the stream, not hang."""
+    session = create(client)
+    hook(client, "pre-create", session)
+    hook(client, "post-terminate", session, "up4")
+    service = client.app.state.sessions
+
+    async def first_event():
+        async for event in service._events(session["session_id"], []):
+            return event
+
+    name, payload = client.portal.call(first_event)
+    assert name == "done" and payload.decision == "retry"
+
+
+def test_only_one_concurrent_final_status_wins(client):
+    import asyncio
+
+    session = create(client)
+    hook(client, "pre-create", session)
+    repo = client.app.state.sessions.repo
+
+    async def race():
+        return await asyncio.gather(
+            *(repo.advance_status(session["session_id"], status) for status in ("done", "failed", "done", "failed"))
+        )
+
+    assert sorted(client.portal.call(race)) == [False, False, False, True]
+
+
 def test_hooks_for_unknown_or_malformed_ids_are_ignored(client, redis_inspect):
     hook(client, "post-finish", {"session_id": "../../etc", "token": "x"}, "up")
     hook(client, "post-finish", {"session_id": "6f1c0f1e-0000-4000-8000-000000000000", "token": "x"}, "../x")

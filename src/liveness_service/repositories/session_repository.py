@@ -4,6 +4,8 @@ anything that must outlive a session goes to the audit store."""
 import json
 import time
 
+from redis.exceptions import WatchError
+
 from liveness_service.core.redis import RedisDependent
 from liveness_service.enums import SessionStatus
 
@@ -66,14 +68,25 @@ class SessionRepository(RedisDependent):
 
     async def advance_status(self, session_id, status, **fields):
         """Move to `status` only if it is later than the current one and the session isn't finished.
-        Returns True if it moved."""
-        session = await self.get(session_id)
-        if not session:
-            return False
-        current = SessionStatus(session["status"])
-        if current.finished or _ORDER.index(current) >= _ORDER.index(status):
-            return False
-        return await self.update(session_id, status=status, **fields)
+        Returns True if it moved. Atomic (WATCH/MULTI): of two concurrent moves, e.g. a terminate hook and the
+        worker finishing, only one can win."""
+        key = SESSION_KEY.format(session_id)
+        async with self.redis.pipeline(transaction=True) as pipe:
+            while True:
+                try:
+                    await pipe.watch(key)
+                    current = await pipe.hget(key, "status")
+                    if current is None:
+                        return False
+                    current = SessionStatus(current)
+                    if current.finished or _ORDER.index(current) >= _ORDER.index(status):
+                        return False
+                    pipe.multi()
+                    pipe.hset(key, mapping=_encode({**fields, "status": status})).expire(key, self.ttl)
+                    await pipe.execute()
+                    return True
+                except WatchError:
+                    continue  # the session changed under us: re-check
 
     async def publish(self, session_id, event, payload):
         """payload: a schemas.outbound model. Delivered to every SSE connection of the session, on any instance."""
