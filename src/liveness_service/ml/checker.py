@@ -1,28 +1,24 @@
-"""LivenessChecker: the one class a caller needs. detect face -> crop per model -> average the models' votes."""
+"""LivenessChecker: the one class a caller needs. detect face -> crop per model -> average the models' votes.
+The anti-spoofing implementation is a subpackage of liveness_service.ml, picked by name (see ml/__init__.py)."""
+import importlib
 import threading
 from dataclasses import dataclass
-from pathlib import Path
 
 import cv2
 import numpy as np
-import torch
 
-from liveness_service.ml.inference.cropper import CropImage
-from liveness_service.ml.inference.detector import FaceDetector
-from liveness_service.ml.inference.predictor import AntiSpoofModel
 from liveness_service.exceptions import VideoUnreadableError
+from liveness_service.ml import RESOURCES
+from liveness_service.ml.detector import FaceDetector
 
-# shortcut: resolves to <repo>/resources, so it only works from a source checkout / editable install;
-# pass model_dir and detector_dir explicitly (or ship weights as package data) when deploying a wheel.
-RESOURCES = Path(__file__).resolve().parents[3] / "resources"
-REAL_LABEL = 1
+DEFAULT_BACKEND = "minifasnet"
 
 
 @dataclass
 class LivenessResult:
     is_real: bool
     score: float      # averaged probability of the winning class
-    label: int        # 1 = real, 0 / 2 = spoof types
+    label: int        # winning class; real when it equals the backend's REAL_LABEL
     bbox: list        # [x, y, w, h] of the face that was checked
 
 
@@ -35,14 +31,15 @@ class VideoLivenessResult:
 
 
 class LivenessChecker:
-    def __init__(self, model_dir=RESOURCES / "anti_spoof_models",
+    def __init__(self, backend=DEFAULT_BACKEND, model_dir=None,
                  detector_dir=RESOURCES / "detection_model", device_id=0):
-        device = torch.device(f"cuda:{device_id}" if torch.cuda.is_available() else "cpu")
+        impl = importlib.import_module(f"liveness_service.ml.{backend}")
+        model_dir = impl.MODEL_DIR if model_dir is None else model_dir
+        self.backend, self.real_label = backend, impl.REAL_LABEL
         self.detector = FaceDetector(detector_dir)
-        self.cropper = CropImage()
-        self.models = [AntiSpoofModel(p, device) for p in sorted(Path(model_dir).glob("*.pth"))]
+        self.models = impl.load(model_dir, device_id)
         if not self.models:
-            raise FileNotFoundError(f"no .pth model files in {model_dir}")
+            raise FileNotFoundError(f"no {backend} model files in {model_dir}")
         self._lock = threading.Lock()  # the OpenCV face detector is not thread-safe
 
     def check(self, image):
@@ -51,12 +48,9 @@ class LivenessChecker:
             bbox = self.detector.get_bbox(image)
             if bbox is None:
                 return None
-            probs = np.mean([
-                m.predict(self.cropper.crop(image, bbox, m.scale, m.width, m.height, crop=m.scale is not None))
-                for m in self.models
-            ], axis=0)
+            probs = np.mean([m.predict(m.crop(image, bbox)) for m in self.models], axis=0)
         label = int(np.argmax(probs))
-        return LivenessResult(is_real=label == REAL_LABEL, score=float(probs[label]), label=label, bbox=bbox)
+        return LivenessResult(is_real=label == self.real_label, score=float(probs[label]), label=label, bbox=bbox)
 
     def check_video(self, path, max_frames=10):
         """Check up to max_frames frames spread across the video. Returns VideoLivenessResult, or None if no

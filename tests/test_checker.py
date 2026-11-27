@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from liveness_service.ml.checker import LivenessChecker
-from liveness_service.ml.inference.predictor import AntiSpoofModel
+from liveness_service.ml.minifasnet.predictor import AntiSpoofModel
 from tests.notebooks import training
 
 MultiFTNet = training("model")["MultiFTNet"]
@@ -16,7 +16,7 @@ SAMPLES = Path(__file__).resolve().parents[1] / "images" / "sample"
 
 @pytest.fixture(scope="module")
 def checker():
-    return LivenessChecker()
+    return LivenessChecker("minifasnet")
 
 
 # expected scores recorded from the original test.py pipeline (OpenCV 4.11); newer OpenCV shifts the

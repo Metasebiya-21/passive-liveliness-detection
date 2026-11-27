@@ -294,3 +294,12 @@ def MiniFASNetV1SE(embedding_size=128, conv6_kernel=(7, 7),
 def MiniFASNetV2SE(embedding_size=128, conv6_kernel=(7, 7),
                    drop_p=0.75, num_classes=3, img_channel=3):
     return MiniFASNetSE(keep_dict['1.8M_'], embedding_size, conv6_kernel,drop_p, num_classes, img_channel)
+
+
+# model_type (last part of a weights filename) -> constructor
+MODEL_MAPPING = {
+    'MiniFASNetV1': MiniFASNetV1,
+    'MiniFASNetV2': MiniFASNetV2,
+    'MiniFASNetV1SE': MiniFASNetV1SE,
+    'MiniFASNetV2SE': MiniFASNetV2SE,
+}

@@ -4,8 +4,9 @@ import os
 import torch
 import torch.nn.functional as F
 
-from liveness_service.ml.networks import MODEL_MAPPING
-from liveness_service.ml.utils import get_kernel, parse_model_name
+from liveness_service.ml.minifasnet.cropper import CropImage
+from liveness_service.ml.minifasnet.networks import MODEL_MAPPING
+from liveness_service.ml.minifasnet.utils import get_kernel, parse_model_name
 
 
 class AntiSpoofModel:
@@ -23,6 +24,10 @@ class AntiSpoofModel:
             state_dict = {k[6:]: v for k, v in state_dict.items() if k.startswith('model.')}
         self.model.load_state_dict(state_dict)
         self.model.eval()
+
+    def crop(self, image, bbox):
+        """The face box scaled by self.scale (or the whole image when scale is None), resized to the model input."""
+        return CropImage().crop(image, bbox, self.scale, self.width, self.height, crop=self.scale is not None)
 
     def predict(self, patch):
         """patch: BGR uint8 image of size (self.height, self.width). Returns 3 class probabilities; class 1 = real."""
