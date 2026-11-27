@@ -100,7 +100,7 @@ The attack and selfie rows come from the AxonLabs Kaggle sample (CC BY-NC 4.0), 
 
 - **Most of the gain is finding the face:** YuNet finds all 7 selfies RetinaFace misses. MN3 itself still rejects 4 genuine photos on the reshaped box (`Selfie_2`, `Selfie_4`, `Selfie_12`, `Real/1.jpg`), so the box shape fixes only part of its false rejects.
 - **The tighter raw YuNet box catches more attacks but rejects more genuine faces**: the same trade as moving a cut-off.
-- **YuNet must run on a downscaled frame.** On 4K frames where the face fills the picture it finds nothing (53 of 150 files); with the frame shrunk to 640 px on its longest side it finds a face in all 150. `colour_challenge/regions.py` runs YuNet at full resolution, so 4K uploads would hit the same problem there.
+- **YuNet must run on a downscaled frame.** On 4K frames where the face fills the picture it finds nothing (53 of 150 files); with the frame shrunk to 640 px on its longest side it finds a face in all 150. The colour challenge had the same problem in `colour_challenge/regions.py`; it now detects on a frame downscaled the same way (`tests/test_regions.py`).
 
 **Both models on the reshaped YuNet box** (same frames, genuine out of 30)
 
