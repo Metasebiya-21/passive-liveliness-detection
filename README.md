@@ -71,7 +71,7 @@ src/liveness_service/
 │   └── lightweight/       MN3 (light-weight-face-anti-spoofing), ONNX via OpenCV DNN
 └── workers/               liveness-worker
 src/model_development/     notebooks to train, validate and test MiniFASNet
-resources/                 MiniFASNet weights, YuNet face detector (RetinaFace detector: unused, kept for comparison)
+resources/                 MiniFASNet weights, YuNet face detector
 tests/
 ```
 
