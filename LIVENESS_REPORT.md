@@ -111,6 +111,7 @@ The attack and selfie rows come from the AxonLabs Kaggle sample (CC BY-NC 4.0), 
 | AND, both on RetinaFace box | 33 | 14 | 0 | 5 | 10 | 4 | 14 | 3 | 83 | 19 | 7 |
 | **AND, both on reshaped YuNet box** | 32 | 15 | 0 | 5 | 10 | 4 | 13 | 3 | **82** | **26** | 0 |
 
+- **Through the checker itself** (`LivenessChecker("ensemble")` with its YuNet detector, rerun with `scripts/evaluate_axondata.py`): **81/120 attacks, 28/30 genuine** (rejects `Selfie_4` and `Real/1.jpg`), 3 of 1,230 frames without a face. It differs from the row above by one attack and two selfies because the experiment rounded YuNet's box to whole pixels before reshaping it: a 1 px shift is enough to flip MN3 on borderline faces.
 - **This is the best combination so far:** the same attacks as AND on RetinaFace (82 vs 83), with 7 more genuine faces accepted, because none goes undetected.
 - **MiniFASNet loses nothing on YuNet's box**: identical attack results, and every genuine face accepted.
 - **The 4 remaining genuine rejects are all MN3's** (`Selfie_2`, `Selfie_4`, `Selfie_12`, `Real/1.jpg`).
