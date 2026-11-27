@@ -72,7 +72,7 @@ src/liveness_service/
 │   └── ensemble/          MiniFASNet + MN3: real only if both say real
 └── workers/               liveness-worker
 src/model_development/     notebooks to train, validate and test MiniFASNet
-resources/                 MiniFASNet weights, RetinaFace detector, YuNet face detector
+resources/                 MiniFASNet weights, YuNet face detector (RetinaFace detector: unused, kept for comparison)
 tests/
 ```
 
@@ -145,5 +145,6 @@ personal data, so don't commit outputs). Needs `uv sync --extra train --extra ap
 
 MiniFASNet, its weights and the original training code: [Minivision](https://www.minivision.cn/),
 [Silent-Face-Anti-Spoofing](https://github.com/minivision-ai/Silent-Face-Anti-Spoofing) (Apache-2.0, see `LICENSE`).
-Face detectors: [RetinaFace](https://github.com/deepinsight/insightface/tree/master/RetinaFace) (MiniFASNet crops),
-[YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) (colour challenge).
+Face detector: [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) (anti-spoofing crops and colour
+challenge). MiniFASNet was trained on [RetinaFace](https://github.com/deepinsight/insightface/tree/master/RetinaFace) crops,
+so the checker reshapes YuNet's box to RetinaFace's proportions.

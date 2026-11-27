@@ -2,10 +2,10 @@
 import cv2
 import numpy as np
 
+from liveness_service.ml.detector import best_face
+
 # YuNet output row: x, y, w, h, right eye (x, y), left eye, nose tip, right mouth corner, left mouth corner, score
 _EYES = slice(4, 8)
-# YuNet misses faces that fill a large frame (e.g. a 4K selfie), so it runs on a copy at most this many px
-DETECT_MAX_SIDE = 640
 
 
 class FaceRegions:
@@ -14,15 +14,10 @@ class FaceRegions:
 
     def measure(self, frame_bgr):
         """(skin_rgb, background_rgb) mean colours, or (None, None) if no face is found."""
-        h, w = frame_bgr.shape[:2]
-        s = min(1.0, DETECT_MAX_SIDE / max(h, w))
-        small = cv2.resize(frame_bgr, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) if s < 1 else frame_bgr
-        self.detector.setInputSize((small.shape[1], small.shape[0]))
-        _, faces = self.detector.detect(small)
-        if faces is None or len(faces) == 0:
+        face = best_face(self.detector, frame_bgr)  # full-resolution pixels; colours are measured at full resolution
+        if face is None:
             return None, None
-        face = faces[np.argmax(faces[:, -1])].copy()
-        face[:-1] /= s  # box and landmarks back to full-resolution pixels; colours are measured at full resolution
+        h, w = frame_bgr.shape[:2]
         rgb = frame_bgr[:, :, ::-1]
         skin = [_mean(rgb, box) for box in skin_boxes(face, w, h)]
         skin = [m for m in skin if m is not None]

@@ -19,12 +19,12 @@ def checker():
     return LivenessChecker("minifasnet")
 
 
-# expected scores recorded from the original test.py pipeline (OpenCV 4.11); newer OpenCV shifts the
-# face box by ~1px, moving scores by up to ~0.01, so the tolerance allows that but catches real breakage
+# scores recorded on the reshaped YuNet box (OpenCV 4.x); the tolerance allows ~1px box shifts across OpenCV
+# versions but catches real breakage. On upstream's RetinaFace box they were 0.732, 0.817, 0.994.
 @pytest.mark.parametrize("name, is_real, score", [
-    ("image_F1.jpg", False, 0.732),
-    ("image_F2.jpg", False, 0.817),
-    ("image_T1.jpg", True, 0.994),
+    ("image_F1.jpg", False, 0.566),
+    ("image_F2.jpg", False, 0.977),
+    ("image_T1.jpg", True, 0.992),
 ])
 def test_sample_images(checker, name, is_real, score):
     result = checker.check(cv2.imread(str(SAMPLES / name)))
