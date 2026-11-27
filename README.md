@@ -66,7 +66,8 @@ src/liveness_service/
 ├── services/              sessions, colour sequence, uploads, analysis
 ├── repositories/          Redis sessions/events/queue, SQLite audit
 ├── ml/colour_challenge/   face regions (YuNet) + verifier
-├── ml/                    MiniFASNet: checker, inference, networks
+├── ml/                    checker (face detector + one anti-spoofing backend) and the backends:
+│   └── minifasnet/        MiniFASNet: predictor, cropper, networks
 └── workers/               liveness-worker
 src/model_development/     notebooks to train, validate and test MiniFASNet
 resources/                 MiniFASNet weights, RetinaFace detector, YuNet face detector
@@ -93,6 +94,11 @@ import cv2
 from liveness_service.ml.checker import LivenessChecker   # uv sync --extra minifasnet
 print(LivenessChecker().check(cv2.imread("images/sample/image_T1.jpg")))  # LivenessResult(...) or None
 ```
+`LivenessChecker(backend="minifasnet")` picks the implementation; `DEFAULT_BACKEND` in `ml/checker.py` is the one
+used when none is given. A backend is a package `src/liveness_service/ml/<name>/` exposing `MODEL_DIR`,
+`REAL_LABEL` and `load(model_dir, device_id)`, which returns models with `crop(image, bbox)` and `predict(patch)`.
+Each implementation under review lives on its own `review/...` branch, which only adds its package and sets
+`DEFAULT_BACKEND`.
 Pixels go in as BGR, 0–255, not normalised. Results depend on the camera and scene; use frames from a real camera
 with the whole face visible and turned less than about 30°.
 
@@ -114,8 +120,8 @@ Data goes in `datasets/rgb_image/{train,val,test}/<patch_info>/{0,1,2}/` (see `d
 
 Download it with `scripts/download_axondata.py` into `datasets/axondata/` (CC BY-NC 4.0, non-commercial; faces are
 personal data, so don't commit outputs). Needs `uv sync --extra train --extra api`.
-- `src/model_development/demo/minifasnet.ipynb`: one frame step by step (face box, each model's crop and
-  probabilities), then verdicts for every attack type
+- `src/model_development/demo/anti_spoof.ipynb`: the anti-spoofing backend on one frame step by step (face box,
+  each model's crop and probabilities), then verdicts for every attack type
 - `src/model_development/demo/colour_check.ipynb`: regions, colour traces, a session's sequence, scores and decision,
   as recorded and with simulated screen light
 
