@@ -68,7 +68,8 @@ src/liveness_service/
 ├── ml/colour_challenge/   face regions (YuNet) + verifier
 ├── ml/                    checker (face detector + one anti-spoofing backend) and the backends:
 │   ├── minifasnet/        MiniFASNet: predictor, cropper, networks
-│   └── lightweight/       MN3 (light-weight-face-anti-spoofing), ONNX via OpenCV DNN
+│   ├── lightweight/       MN3 (light-weight-face-anti-spoofing), ONNX via OpenCV DNN
+│   └── ensemble/          MiniFASNet + MN3: real only if both say real
 └── workers/               liveness-worker
 src/model_development/     notebooks to train, validate and test MiniFASNet
 resources/                 MiniFASNet weights, RetinaFace detector, YuNet face detector
@@ -109,6 +110,13 @@ The default backend on this branch. [kprokofi/light-weight-face-anti-spoofing](h
 a MobileNetV3 trained on CelebA-Spoof that classifies the face box (128×128) as real (class 0) or spoof (class 1).
 Put `anti-spoof-mn3.onnx` from that repo's README into `resources/lightweight/` (git-ignored, ~12 MB). It runs with
 OpenCV DNN, so it needs no torch extra. MiniFASNet stays available as `LivenessChecker("minifasnet")`.
+
+### MiniFASNet + MN3 ensemble, branch `review/ensemble-minifasnet-mn3`
+
+The default backend on this branch: `LivenessChecker("ensemble")` calls a face real only if MiniFASNet and MN3 both
+give it p_real > 0.5 (MiniFASNet catches flat replays, MN3 masks; see `LIVENESS_REPORT.md` section 3). Its score is
+the lower of the two p_real values. Needs the `minifasnet` extra and MN3's weights. It still uses the RetinaFace box,
+on which the rule accepted 19/30 genuine faces on AxonLabs, against 26/30 on the reshaped YuNet box.
 
 ### Retraining (notebooks)
 
