@@ -38,8 +38,10 @@ dev = [
     "fakeredis>=2.41.0",
     "nbclient>=0.11.0",
     "nbformat>=5.11.1",
+    "pre-commit>=4.7.0",
     "pytest",
     "pytest-asyncio",
+    "ruff>=0.17.6",
 ]
 
 [project.scripts]
@@ -51,6 +53,18 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-name = "liveness_service"  # model_development/ is notebooks only, not part of the package
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["*.ipynb", "misc"]  # notebooks: format by hand in Jupyter; misc/: local data, not code
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, pyupgrade, bugbear, simplify
+select = ["E", "W", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["liveness_service"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

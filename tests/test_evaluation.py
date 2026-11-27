@@ -8,7 +8,11 @@ import torch
 from tests.notebooks import training, val
 
 evaluation = val("evaluation")
-evaluate, evaluate_checkpoints, metrics = evaluation["evaluate"], evaluation["evaluate_checkpoints"], evaluation["metrics"]
+evaluate, evaluate_checkpoints, metrics = (
+    evaluation["evaluate"],
+    evaluation["evaluate_checkpoints"],
+    evaluation["metrics"],
+)
 MultiFTNet = training("model")["MultiFTNet"]
 
 
@@ -37,8 +41,10 @@ def test_evaluate_reads_a_split_folder_and_ranks_checkpoints(tmp_path):
     snapshots = tmp_path / "snapshot"
     snapshots.mkdir()
     for step in (30, 60):
-        torch.save(torch.nn.DataParallel(MultiFTNet(conv6_kernel=(5, 5))).state_dict(),
-                   snapshots / f"2.7_2026-11-25-10-00-iter-{step}_80x80_MiniFASNetV2SE.pth")
+        torch.save(
+            torch.nn.DataParallel(MultiFTNet(conv6_kernel=(5, 5))).state_dict(),
+            snapshots / f"2.7_2026-11-25-10-00-iter-{step}_80x80_MiniFASNetV2SE.pth",
+        )
 
     result = evaluate(next(snapshots.glob("*.pth")), data)
     assert result["samples"] == 6 and set(result) >= {"checkpoint", "apcer", "bpcer", "acer", "confusion_matrix"}

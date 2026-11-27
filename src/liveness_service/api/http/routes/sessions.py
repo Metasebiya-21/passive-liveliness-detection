@@ -1,5 +1,6 @@
 """Liveness sessions: one per capture attempt. Every route but create needs the session token."""
-from datetime import datetime, timezone
+
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Header, Request, Response
 
@@ -12,18 +13,27 @@ router = APIRouter(prefix="/v1/liveness/sessions", tags=["sessions"])
 
 
 @router.post("", status_code=201, response_model=CreateSessionResponse, responses=error_responses(401, 429))
-async def create_session(request: Request, body: CreateSessionRequest | None = None,
-                         x_api_key: str | None = Header(None)):
+async def create_session(
+    request: Request, body: CreateSessionRequest | None = None, x_api_key: str | None = Header(None)
+):
     require_api_key(x_api_key)
     session_id, token, expires_at = await request.app.state.sessions.create(
-        body.device_id if body else None, request.client.host if request.client else None)
-    return CreateSessionResponse(session_id=session_id, token=token,
-                                 tus_endpoint=str(request.url_for("tus_create")),
-                                 expires_at=datetime.fromtimestamp(expires_at, timezone.utc))
+        body.device_id if body else None, request.client.host if request.client else None
+    )
+    return CreateSessionResponse(
+        session_id=session_id,
+        token=token,
+        tus_endpoint=str(request.url_for("tus_create")),
+        expires_at=datetime.fromtimestamp(expires_at, UTC),
+    )
 
 
-@router.get("/{session_id}", response_model=SessionStatusResponse, response_model_exclude_none=True,
-            responses=error_responses(401, 410))
+@router.get(
+    "/{session_id}",
+    response_model=SessionStatusResponse,
+    response_model_exclude_none=True,
+    responses=error_responses(401, 410),
+)
 async def session_status(session_id: str, request: Request, authorization: str | None = Header(None)):
     status, decision = await request.app.state.sessions.status(session_id, bearer_token(authorization))
     return SessionStatusResponse(status=status, decision=decision)

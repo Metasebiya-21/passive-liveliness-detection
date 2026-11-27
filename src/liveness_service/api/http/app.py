@@ -11,6 +11,7 @@ tusd calls /hooks/tus; a separate `liveness-worker` process runs the analysis.
 
 Run: uv run uvicorn liveness_service.api.http.app:app --host 0.0.0.0 --port 8000
 """
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request

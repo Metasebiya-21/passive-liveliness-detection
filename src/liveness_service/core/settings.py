@@ -4,16 +4,24 @@ Priority, highest first: constructor args, HashiCorp Vault (KV v2), environment 
 Vault is used when VAULT_ADDR / VAULT_TOKEN / VAULT_PATH are set (env or .env); its secret's keys are
 field names, e.g. {"liveness_api_key": "..."}. Locally, leave Vault unset and use .env (see .env.example).
 """
+
 import logging
+from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Mapping
-
-from typing import Annotated
+from typing import Annotated, Any
 
 import hvac
-from pydantic import (AnyHttpUrl, Field, NonNegativeInt, PositiveFloat, PositiveInt, SecretStr, TypeAdapter,
-                      model_validator)
+from pydantic import (
+    AnyHttpUrl,
+    Field,
+    NonNegativeInt,
+    PositiveFloat,
+    PositiveInt,
+    SecretStr,
+    TypeAdapter,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
@@ -61,29 +69,33 @@ class Settings(BaseSettings):
     vault_path: str = "liveness-service/config"
     production: bool = False
 
-    liveness_api_key: SecretStr | None = None    # shared secret the app sends as X-API-Key; unset disables auth
+    liveness_api_key: SecretStr | None = None  # shared secret the app sends as X-API-Key; unset disables auth
     tusd_url: AnyHttpUrl = AnyHttpUrl("http://localhost:8080/files/")  # tusd's upload endpoint
-    tusd_data_dir: Path = Path("./data")         # tusd's -upload-dir, as seen from this service
-    keepalive_seconds: PositiveInt = 15          # SSE comment interval, so proxies don't close an idle stream
+    tusd_data_dir: Path = Path("./data")  # tusd's -upload-dir, as seen from this service
+    keepalive_seconds: PositiveInt = 15  # SSE comment interval, so proxies don't close an idle stream
     redis_url: SecretStr = SecretStr("redis://localhost:6379/0")  # secret: usually carries a password
 
     # sessions
     session_secret: SecretStr = SecretStr(DEV_SESSION_SECRET)  # HMAC key for session tokens; set it in production
-    session_ttl_seconds: PositiveInt = 600       # Redis TTL of a session, refreshed while it is active
-    rate_limit_max_sessions: PositiveInt = 10    # sessions per device id and per IP ...
+    session_ttl_seconds: PositiveInt = 600  # Redis TTL of a session, refreshed while it is active
+    rate_limit_max_sessions: PositiveInt = 10  # sessions per device id and per IP ...
     rate_limit_window_seconds: PositiveInt = 60  # ... per this window
 
     # colour challenge: what the phone shows
     colour_sequence_length: PositiveInt = 10
     colour_palette: dict[str, tuple[Channel, Channel, Channel]] = {  # name -> screen RGB; no saturated pure red
-        "white": (255, 255, 255), "blue": (0, 0, 255), "green": (0, 255, 0),
-        "yellow": (255, 255, 0), "magenta": (255, 0, 255), "cyan": (0, 255, 255),
+        "white": (255, 255, 255),
+        "blue": (0, 0, 255),
+        "green": (0, 255, 0),
+        "yellow": (255, 255, 0),
+        "magenta": (255, 0, 255),
+        "cyan": (0, 255, 255),
     }
     colour_step_min_ms: PositiveInt = 300
     colour_step_max_ms: PositiveInt = 600
     colour_max_changes_per_second: PositiveInt = 3
     colour_reveal_lead_ms: NonNegativeInt = 150  # SSE sends each step this long before it is due
-    capture_lead_in_ms: NonNegativeInt = 1000     # time between "start recording" and the first colour
+    capture_lead_in_ms: NonNegativeInt = 1000  # time between "start recording" and the first colour
 
     # colour challenge: verification (worker)
     yunet_model_path: Path = Path("./resources/face_detection/face_detection_yunet_2023mar.onnx")
@@ -99,8 +111,9 @@ class Settings(BaseSettings):
     audit_db_path: Path = Path("./var/audit.sqlite3")
 
     @classmethod
-    def settings_customise_sources(cls, settings_cls, init_settings, env_settings, dotenv_settings,
-                                   file_secret_settings):
+    def settings_customise_sources(
+        cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
+    ):
         # Vault's own connection settings come from the other sources; later dicts win
         values = {**dotenv_settings(), **env_settings(), **init_settings()}
         vault_keys = ("vault_addr", "vault_token", "vault_path")
@@ -112,8 +125,13 @@ class Settings(BaseSettings):
             "production": TypeAdapter(bool).validate_python(values.get("production", False)),
             "vault_configured": any(k in values for k in vault_keys),
         }
-        return init_settings, VaultSettingsSource(settings_cls, vault_config), env_settings, dotenv_settings, \
-            file_secret_settings
+        return (
+            init_settings,
+            VaultSettingsSource(settings_cls, vault_config),
+            env_settings,
+            dotenv_settings,
+            file_secret_settings,
+        )
 
     @model_validator(mode="after")
     def require_secrets_in_production(self):

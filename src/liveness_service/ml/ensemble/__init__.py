@@ -1,6 +1,7 @@
 """MiniFASNet + MN3: the face is real only if every member says real (its p_real > 0.5). MiniFASNet catches flat
 replays, MN3 masks; this rule did best on AxonLabs (LIVENESS_REPORT.md section 3). Needs the `minifasnet` extra and
 MN3's weights in resources/lightweight/. Members always load from their own MODEL_DIR."""
+
 import importlib
 
 import numpy as np
@@ -27,8 +28,10 @@ class AllMustAgree:
 
     def member_p_real(self, image, bbox):
         """{member name: p_real}, each member's models averaged as LivenessChecker does for one backend."""
-        return {name: float(np.mean([m.predict(m.crop(image, bbox)) for m in models], axis=0)[real])
-                for name, real, models in self.members}
+        return {
+            name: float(np.mean([m.predict(m.crop(image, bbox)) for m in models], axis=0)[real])
+            for name, real, models in self.members
+        }
 
     def predict(self, patch):
         p_real = min(self.member_p_real(*patch).values())

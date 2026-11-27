@@ -93,7 +93,8 @@ between real skin and prints or screens.
 
 ```python
 import cv2
-from liveness_service.ml.checker import LivenessChecker   # uv sync --extra minifasnet
+from liveness_service.ml.checker import LivenessChecker  # uv sync --extra minifasnet
+
 print(LivenessChecker().check(cv2.imread("images/sample/image_T1.jpg")))  # LivenessResult(...) or None
 ```
 `LivenessChecker(backend="minifasnet")` picks the implementation; `DEFAULT_BACKEND` in `ml/checker.py` is the one

@@ -1,5 +1,6 @@
 """MiniFASNet (Minivision Silent-Face-Anti-Spoofing): an ensemble of small CNNs, one per crop scale.
 Needs the `minifasnet` extra (torch)."""
+
 from pathlib import Path
 
 import torch

@@ -26,11 +26,13 @@ class SessionNotFound(SessionError):
 
 class SessionConflict(SessionError):
     """The session is in the wrong state for this action, e.g. a second upload on a single-use session."""
+
     status_code = 409
 
 
 class SessionGone(SessionError):
     """Expired or finished."""
+
     status_code = 410
 
 

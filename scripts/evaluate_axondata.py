@@ -1,6 +1,7 @@
 """Run lightweight (MN3) and MiniFASNet on every AxonLabs file; write per-frame p_real to a CSV.
 usage: uv run python scripts/evaluate_axondata.py datasets/axondata var/axondata_frames.csv  (~7 min on CPU)
 The CSV holds no images, but keep it local: file names come from a CC BY-NC dataset."""
+
 import csv
 import sys
 from pathlib import Path

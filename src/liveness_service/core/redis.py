@@ -1,6 +1,4 @@
-
 from abc import ABC, abstractmethod
-
 
 from redis.asyncio import ConnectionPool, Redis
 
@@ -22,8 +20,9 @@ class RedisManager:
 
     async def connect(self) -> None:
         # the URL is a SecretStr (it carries the password); decode_responses: str back from Redis, not bytes
-        self._redis_connection_pool = ConnectionPool.from_url(self._settings.redis_url.get_secret_value(),
-                                                              decode_responses=True)
+        self._redis_connection_pool = ConnectionPool.from_url(
+            self._settings.redis_url.get_secret_value(), decode_responses=True
+        )
         self._redis_client = Redis.from_pool(self._redis_connection_pool)
 
         await self._redis_client.ping()

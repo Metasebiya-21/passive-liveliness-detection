@@ -7,6 +7,7 @@ from liveness_service.core.settings import Settings
 
 class FakeVault:
     """Stands in for hvac.Client; serves `secret` or raises `error`."""
+
     secret, error, calls = {}, None, []
 
     def __init__(self, url, token, timeout):

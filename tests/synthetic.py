@@ -1,18 +1,45 @@
 """Synthetic captures for the colour-challenge tests: a face (and background) lit partly by the phone screen."""
+
 import numpy as np
 
 from liveness_service.ml.colour_challenge.signals import ShownStep
 
-SKIN = np.array([180.0, 130.0, 110.0])        # ambient-lit skin, mean RGB
+SKIN = np.array([180.0, 130.0, 110.0])  # ambient-lit skin, mean RGB
 BACKGROUND = np.array([110.0, 115.0, 120.0])  # wall behind the person
 
 # two sessions' worth of (colour, duration_ms); B plays the role of "another session's sequence"
-PALETTE = {"white": (255, 255, 255), "blue": (0, 0, 255), "green": (0, 255, 0),
-           "yellow": (255, 255, 0), "magenta": (255, 0, 255), "cyan": (0, 255, 255)}
-SEQUENCE_A = [("white", 400), ("blue", 350), ("green", 500), ("yellow", 450), ("magenta", 300),
-              ("cyan", 550), ("blue", 400), ("white", 350), ("green", 500), ("magenta", 450)]
-SEQUENCE_B = [("cyan", 450), ("yellow", 400), ("white", 500), ("magenta", 350), ("green", 550),
-              ("blue", 300), ("yellow", 450), ("cyan", 400), ("white", 500), ("blue", 350)]
+PALETTE = {
+    "white": (255, 255, 255),
+    "blue": (0, 0, 255),
+    "green": (0, 255, 0),
+    "yellow": (255, 255, 0),
+    "magenta": (255, 0, 255),
+    "cyan": (0, 255, 255),
+}
+SEQUENCE_A = [
+    ("white", 400),
+    ("blue", 350),
+    ("green", 500),
+    ("yellow", 450),
+    ("magenta", 300),
+    ("cyan", 550),
+    ("blue", 400),
+    ("white", 350),
+    ("green", 500),
+    ("magenta", 450),
+]
+SEQUENCE_B = [
+    ("cyan", 450),
+    ("yellow", 400),
+    ("white", 500),
+    ("magenta", 350),
+    ("green", 550),
+    ("blue", 300),
+    ("yellow", 450),
+    ("cyan", 400),
+    ("white", 500),
+    ("blue", 350),
+]
 
 
 def shown(sequence, start_ms=500):

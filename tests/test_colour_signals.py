@@ -2,24 +2,38 @@
 
 One section per function in src/liveness_service/ml/colour_challenge/signals.py, then the whole verifier.
 """
+
 import numpy as np
 import pytest
 
 from liveness_service.enums import CheckOutcome
 from liveness_service.ml.colour_challenge.signals import (
-    ShownStep, VerifierConfig, best_lag_correlation, chromaticity, expected_signal, step_match_rate,
+    ShownStep,
+    VerifierConfig,
+    best_lag_correlation,
+    chromaticity,
+    expected_signal,
+    step_match_rate,
 )
 from liveness_service.ml.colour_challenge.verifier import verify_traces
 from tests.synthetic import BACKGROUND, SEQUENCE_A, SEQUENCE_B, SKIN, shown, simulate
 
-CONFIG = VerifierConfig(resample_hz=30, max_lag_ms=300, step_window_ms=150, min_face_frame_ratio=0.8,
-                        min_response_amplitude=0.002, pass_min_correlation=0.5, pass_min_step_match=0.6,
-                        pass_min_face_bg_ratio=1.5)
+CONFIG = VerifierConfig(
+    resample_hz=30,
+    max_lag_ms=300,
+    step_window_ms=150,
+    min_face_frame_ratio=0.8,
+    min_response_amplitude=0.002,
+    pass_min_correlation=0.5,
+    pass_min_step_match=0.6,
+    pass_min_face_bg_ratio=1.5,
+)
 THIRD = 1 / 3
 
 
 # --- chromaticity --------------------------------------------------------------------------------------------
 # Hint: divide each row by its own sum. keepdims=True on the sum keeps the shapes broadcastable.
+
 
 def test_chromaticity_removes_brightness():
     out = chromaticity(np.array([[100.0, 100.0, 100.0], [2.0, 1.0, 1.0], [200.0, 100.0, 100.0]]))
@@ -36,17 +50,19 @@ def test_chromaticity_black_and_missing_rows_are_nan():
 # --- expected_signal -----------------------------------------------------------------------------------------
 # Hint: np.searchsorted(starts, t, side="right") - 1 gives, for every t, the index of the step on screen.
 
+
 def test_expected_signal_holds_each_colour_until_the_next():
     steps = [ShownStep(0, (255, 255, 255)), ShownStep(500, (0, 0, 255))]
     out = expected_signal(np.array([-10.0, 0.0, 499.0, 500.0, 900.0]), steps)
-    assert np.isnan(out[0]).all()                       # before the first colour
+    assert np.isnan(out[0]).all()  # before the first colour
     np.testing.assert_allclose(out[1:3], [[THIRD] * 3] * 2)  # white
-    np.testing.assert_allclose(out[3:], [[0, 0, 1]] * 2)     # blue, held
+    np.testing.assert_allclose(out[3:], [[0, 0, 1]] * 2)  # blue, held
 
 
 # --- best_lag_correlation ------------------------------------------------------------------------------------
 # Hint: scipy.signal.correlation_lags(n, n) tells you which lag each entry of correlate(..., "full") is.
 # Divide by the number of overlapping samples (n - lag) so long and short lags are comparable.
+
 
 def _steps_signal(n=150, seed=1):
     rng = np.random.default_rng(seed)
@@ -65,7 +81,7 @@ def test_best_lag_finds_the_delay():
 def test_best_lag_correlation_is_scale_free_and_signed():
     expected = _steps_signal()
     _, corr = best_lag_correlation(expected * 0.001 + 5, expected, rate_hz=30, max_lag_ms=300)
-    assert corr == pytest.approx(1, abs=0.02)   # tiny but perfectly following: still ~1
+    assert corr == pytest.approx(1, abs=0.02)  # tiny but perfectly following: still ~1
     _, corr = best_lag_correlation(-expected, expected, rate_hz=30, max_lag_ms=0)
     assert corr == pytest.approx(-1, abs=0.02)  # moving the opposite way
 
@@ -80,6 +96,7 @@ def test_best_lag_skips_flat_channels():
 # --- step_match_rate -----------------------------------------------------------------------------------------
 # Hint: boolean masks on t_ms pick the frames in each window; np.dot(delta_observed, delta_expected) > 0.
 
+
 def test_step_match_rate_counts_followed_changes():
     steps = shown(SEQUENCE_A)
     t, skin, _ = simulate(steps, lag_ms=80, noise=0.2)
@@ -91,6 +108,7 @@ def test_step_match_rate_counts_followed_changes():
 
 
 # --- the whole verifier, on synthetic captures ------------------------
+
 
 def test_real_face_following_the_sequence_passes():
     steps = shown(SEQUENCE_A)
@@ -110,13 +128,14 @@ def test_random_colour_fails():
 
 def test_tiny_response_is_inconclusive_not_a_spoof():
     steps = shown(SEQUENCE_A)
-    outcome, scores = verify_traces(*simulate(steps, face_gain=0.0005, background_gain=0.0001, noise=0.05),
-                                    steps, CONFIG)
+    outcome, scores = verify_traces(
+        *simulate(steps, face_gain=0.0005, background_gain=0.0001, noise=0.05), steps, CONFIG
+    )
     assert outcome == CheckOutcome.INCONCLUSIVE, scores
 
 
 def test_another_sessions_sequence_fails():
-    recorded = simulate(shown(SEQUENCE_A))           # the video reflects session A's colours...
+    recorded = simulate(shown(SEQUENCE_A))  # the video reflects session A's colours...
     outcome, scores = verify_traces(*recorded, shown(SEQUENCE_B), CONFIG)  # ...but is checked against B's
     assert outcome == CheckOutcome.FAIL, scores
 

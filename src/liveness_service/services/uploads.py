@@ -1,4 +1,5 @@
 """Session side of tusd's upload hooks: gate the upload, track progress, queue the analysis."""
+
 import logging
 import time
 
@@ -48,12 +49,14 @@ class UploadService:
         if not await self._owned(session_id, upload_id):
             return
         tus_url = f"{str(get_settings().tusd_url).rstrip('/')}/{upload_id}"
-        if await self.repo.advance_status(session_id, SessionStatus.UPLOADED, tus_url=tus_url,
-                                          uploaded_at=int(time.time())):
+        if await self.repo.advance_status(
+            session_id, SessionStatus.UPLOADED, tus_url=tus_url, uploaded_at=int(time.time())
+        ):
             await self.repo.publish(session_id, "uploaded", Uploaded())
             await self.repo.enqueue_analysis({"session_id": session_id, "upload_id": upload_id})
 
     async def terminated(self, session_id, upload_id):
         if await self._owned(session_id, upload_id):
-            await self.sessions.finish(session_id, Decision.RETRY, {"error": "upload terminated"},
-                                       status=SessionStatus.FAILED)
+            await self.sessions.finish(
+                session_id, Decision.RETRY, {"error": "upload terminated"}, status=SessionStatus.FAILED
+            )

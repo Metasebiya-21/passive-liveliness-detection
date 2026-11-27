@@ -1,9 +1,10 @@
 """What tusd POSTs to /hooks/tus (tusd v2 HTTP hooks). Unknown fields are ignored."""
+
 from pydantic import BaseModel, Field
 
 
 class UploadInfo(BaseModel):
-    ID: str | None = None   # null on pre-create: the upload doesn't exist yet
+    ID: str | None = None  # null on pre-create: the upload doesn't exist yet
     Size: int | None = None
     Offset: int = 0
     MetaData: dict[str, str] = {}  # the app's tus Upload-Metadata, decoded: session_id, token
@@ -19,7 +20,7 @@ class HookEvent(BaseModel):
 
 
 class TusdHook(BaseModel):
-    Type: str                # pre-create, post-receive, post-finish, post-terminate, ...
+    Type: str  # pre-create, post-receive, post-finish, post-terminate, ...
     Event: HookEvent = Field(default_factory=HookEvent)
 
     def header(self, name):

@@ -8,6 +8,7 @@ The capture is synthetic: the sample photo, with its face tinted by each reveale
 "shown". Until the verifier TODOs are implemented the worker can't score it and the decision is `retry`;
 this test only checks that the whole pipeline reaches `done`.
 """
+
 import base64
 import json
 import os
@@ -20,8 +21,10 @@ import httpx
 import numpy as np
 import pytest
 
-pytestmark = [pytest.mark.integration,
-              pytest.mark.skipif(os.environ.get("RUN_INTEGRATION") != "1", reason="set RUN_INTEGRATION=1")]
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(os.environ.get("RUN_INTEGRATION") != "1", reason="set RUN_INTEGRATION=1"),
+]
 
 BASE_URL = os.environ.get("LIVENESS_BASE_URL", "http://localhost:8000")
 API_KEY = os.environ.get("LIVENESS_API_KEY", "change-me")
@@ -35,8 +38,9 @@ def now_ms():
 
 def listen(session, events):
     headers = {"Authorization": f"Bearer {session['token']}"}
-    with httpx.stream("GET", f"{BASE_URL}/v1/liveness/sessions/{session['session_id']}/events",
-                      headers=headers, timeout=120) as response:
+    with httpx.stream(
+        "GET", f"{BASE_URL}/v1/liveness/sessions/{session['session_id']}/events", headers=headers, timeout=120
+    ) as response:
         name = None
         for line in response.iter_lines():
             if line.startswith("event: "):
@@ -57,7 +61,7 @@ def synthetic_capture(path, recording_started_ms, shown, lag_ms=80, fps=30):
         frame = image.copy()
         current = [rgb for at, rgb in shown if at + lag_ms <= t]
         if current:
-            frame[y:y + h, x:x + w] += 0.15 * np.array(current[-1][::-1])  # BGR
+            frame[y : y + h, x : x + w] += 0.15 * np.array(current[-1][::-1])  # BGR
         writer.write(np.clip(frame, 0, 255).astype(np.uint8))
     writer.release()
 
@@ -67,8 +71,9 @@ def metadata(**values):
 
 
 def test_session_to_done(tmp_path):
-    created = httpx.post(f"{BASE_URL}/v1/liveness/sessions", headers={"X-API-Key": API_KEY},
-                         json={"device_id": "integration-test"})
+    created = httpx.post(
+        f"{BASE_URL}/v1/liveness/sessions", headers={"X-API-Key": API_KEY}, json={"device_id": "integration-test"}
+    )
     assert created.status_code == 201, created.text
     session = created.json()
 
@@ -85,19 +90,33 @@ def test_session_to_done(tmp_path):
     video = tmp_path / "capture.avi"
     synthetic_capture(video, capture, [(at, tuple(data["rgb"])) for at, data in colours])
     auth = {"Authorization": f"Bearer {session['token']}"}
-    log = {"recording_started_at_ms": int(capture),
-           "steps": [{"index": data["index"], "shown_at_ms": int(at)} for at, data in colours]}
-    assert httpx.post(f"{BASE_URL}/v1/liveness/sessions/{session['session_id']}/display-log",
-                      json=log, headers=auth).status_code == 204
+    log = {
+        "recording_started_at_ms": int(capture),
+        "steps": [{"index": data["index"], "shown_at_ms": int(at)} for at, data in colours],
+    }
+    assert (
+        httpx.post(
+            f"{BASE_URL}/v1/liveness/sessions/{session['session_id']}/display-log", json=log, headers=auth
+        ).status_code
+        == 204
+    )
 
     tus = {"Tus-Resumable": "1.0.0", "X-API-Key": API_KEY}
     body = video.read_bytes()
-    upload = httpx.post(session["tus_endpoint"], headers={
-        **tus, "Upload-Length": str(len(body)),
-        "Upload-Metadata": metadata(session_id=session["session_id"], token=session["token"])})
+    upload = httpx.post(
+        session["tus_endpoint"],
+        headers={
+            **tus,
+            "Upload-Length": str(len(body)),
+            "Upload-Metadata": metadata(session_id=session["session_id"], token=session["token"]),
+        },
+    )
     assert upload.status_code == 201, upload.text
-    patched = httpx.patch(upload.headers["location"], content=body, headers={
-        **tus, "Upload-Offset": "0", "Content-Type": "application/offset+octet-stream"})
+    patched = httpx.patch(
+        upload.headers["location"],
+        content=body,
+        headers={**tus, "Upload-Offset": "0", "Content-Type": "application/offset+octet-stream"},
+    )
     assert patched.status_code == 204, patched.text
 
     listener.join(timeout=90)

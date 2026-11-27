@@ -11,6 +11,7 @@ Conventions used by every function here:
 
 chromaticity, expected_signal, best_lag_correlation and step_match_rate are covered by tests/test_colour_signals.py.
 """
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -22,7 +23,8 @@ from liveness_service.enums import CheckOutcome
 @dataclass(frozen=True)
 class ShownStep:
     """One colour as it was actually on screen."""
-    shown_at_ms: float       # relative to recording start (from the display log)
+
+    shown_at_ms: float  # relative to recording start (from the display log)
     rgb: tuple[int, int, int]
 
 
@@ -52,7 +54,7 @@ def chromaticity(rgb):
     total = rgb.sum(axis=1, keepdims=True)
     with np.errstate(invalid="ignore", divide="ignore"):
         out = rgb / total
-    out[~(total[:, 0] > 0)] = np.nan   # also catches NaN totals
+    out[~(total[:, 0] > 0)] = np.nan  # also catches NaN totals
     return out
 
 
@@ -68,7 +70,7 @@ def expected_signal(t_ms, shown):
     t_ms = np.asarray(t_ms, float)
     starts = np.array([s.shown_at_ms for s in shown], float)
     colours = chromaticity(np.array([s.rgb for s in shown], float))
-    idx = np.searchsorted(starts, t_ms, side="right") - 1   # last step that started at or before t
+    idx = np.searchsorted(starts, t_ms, side="right") - 1  # last step that started at or before t
     out = np.full((len(t_ms), 3), np.nan)
     out[idx >= 0] = colours[idx[idx >= 0]]
     return out
@@ -135,6 +137,7 @@ def step_match_rate(t_ms, observed, shown, lag_ms, window_ms):
 # ---------------------------------------------------------------------------------------------------------
 # implemented
 
+
 def resample(t_ms, values, grid_ms):
     """Linear interpolation of (N, 3) values (NaN rows dropped) onto the uniform grid_ms."""
     valid = ~np.isnan(values).any(axis=1)
@@ -155,11 +158,13 @@ def snr_from_correlation(correlation):
 def decide(scores, config):
     """pass / fail / inconclusive from the scores (dict built by verifier.verify_traces)."""
     if scores["face_frame_ratio"] < config.min_face_frame_ratio:
-        return CheckOutcome.INCONCLUSIVE   # face mostly not visible: ask again rather than call it a spoof
+        return CheckOutcome.INCONCLUSIVE  # face mostly not visible: ask again rather than call it a spoof
     if scores["face_amplitude"] < config.min_response_amplitude:
-        return CheckOutcome.INCONCLUSIVE   # too little colour movement to judge (e.g. bright ambient light)
-    if (scores["correlation"] >= config.pass_min_correlation
-            and scores["step_match_rate"] >= config.pass_min_step_match
-            and scores["face_bg_ratio"] >= config.pass_min_face_bg_ratio):
+        return CheckOutcome.INCONCLUSIVE  # too little colour movement to judge (e.g. bright ambient light)
+    if (
+        scores["correlation"] >= config.pass_min_correlation
+        and scores["step_match_rate"] >= config.pass_min_step_match
+        and scores["face_bg_ratio"] >= config.pass_min_face_bg_ratio
+    ):
         return CheckOutcome.PASS
     return CheckOutcome.FAIL

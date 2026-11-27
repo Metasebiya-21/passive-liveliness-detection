@@ -34,6 +34,7 @@ def require_upload_id(upload_id):
 # Session token: "<expires_at>.<signature>", signature = HMAC-SHA256(secret, "<session_id>:<expires_at>").
 # Bound to one session and expiring with it; the server keeps no token state.
 
+
 def _signature(session_id, expires_at):
     key = get_settings().session_secret.get_secret_value().encode()
     digest = hmac.new(key, f"{session_id}:{expires_at}".encode(), hashlib.sha256).digest()

@@ -1,4 +1,5 @@
 """tus endpoints the app uploads to. Each request is forwarded to tusd."""
+
 from fastapi import APIRouter, Request
 
 from liveness_service.core import tusd_client
@@ -10,8 +11,9 @@ router = APIRouter(prefix="/v1/liveness/uploads", tags=["uploads"])
 
 async def _forward(request, path):
     require_api_key(request.headers.get("x-api-key"))
-    return await tusd_client.forward(request, path,
-                                     lambda upload_id: str(request.url_for("tus_upload", upload_id=upload_id)))
+    return await tusd_client.forward(
+        request, path, lambda upload_id: str(request.url_for("tus_upload", upload_id=upload_id))
+    )
 
 
 @router.post("", operation_id="tus_create", responses=error_responses(401, 502))

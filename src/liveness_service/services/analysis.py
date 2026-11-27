@@ -1,4 +1,5 @@
 """One analysis job: run the colour-challenge verifier on an uploaded capture, decide, audit, notify."""
+
 import asyncio
 import logging
 import time
@@ -15,7 +16,8 @@ logger = logging.getLogger(__name__)
 
 def verifier_config(settings):
     return VerifierConfig(
-        resample_hz=settings.verifier_resample_hz, max_lag_ms=settings.verifier_max_lag_ms,
+        resample_hz=settings.verifier_resample_hz,
+        max_lag_ms=settings.verifier_max_lag_ms,
         step_window_ms=settings.verifier_step_window_ms,
         min_face_frame_ratio=settings.verifier_min_face_frame_ratio,
         min_response_amplitude=settings.verifier_min_response_amplitude,
@@ -60,7 +62,8 @@ class AnalysisService:
             else:
                 path = self.settings.tusd_data_dir / upload_id
                 outcome, scores = await asyncio.to_thread(
-                    verify_video, path, shown_steps(session), verifier_config(self.settings), self.regions)
+                    verify_video, path, shown_steps(session), verifier_config(self.settings), self.regions
+                )
         except VideoUnreadableError as err:
             error = str(err)
         except Exception:
@@ -69,10 +72,20 @@ class AnalysisService:
 
         decision = outcome.to_decision() if outcome else Decision.RETRY
         result = {"outcome": outcome and str(outcome), "scores": scores, "error": error}
-        await asyncio.to_thread(self.audit.record, AuditRecord(
-            session_id=session_id, decision=decision, outcome=result["outcome"], scores=scores, error=error,
-            timings={**{k: session.get(k) for k in ("created_at", "capture_started_at_ms", "uploaded_at")},
-                     "analysis_started_at": started_at, "analysed_at": int(time.time())},
-        ))
+        await asyncio.to_thread(
+            self.audit.record,
+            AuditRecord(
+                session_id=session_id,
+                decision=decision,
+                outcome=result["outcome"],
+                scores=scores,
+                error=error,
+                timings={
+                    **{k: session.get(k) for k in ("created_at", "capture_started_at_ms", "uploaded_at")},
+                    "analysis_started_at": started_at,
+                    "analysed_at": int(time.time()),
+                },
+            ),
+        )
         await self.sessions.finish(session_id, decision, result, status=status)
         logger.info("liveness session %s: %s", session_id, decision)  # decision only; scores are in the audit

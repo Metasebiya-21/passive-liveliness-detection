@@ -1,5 +1,6 @@
 """Redis access for sessions, their event channel, the analysis queue and rate limits. Redis is a cache:
 anything that must outlive a session goes to the audit store."""
+
 import json
 import time
 
@@ -12,8 +13,15 @@ JOBS_KEY = "liveness:jobs"
 RATE_KEY = "liveness:ratelimit:{}:{}:{}"
 
 # statuses only move forward; a late tusd hook can't move a session back (e.g. post-receive after post-finish)
-_ORDER = [SessionStatus.CREATED, SessionStatus.CAPTURING, SessionStatus.UPLOADING, SessionStatus.UPLOADED,
-          SessionStatus.ANALYSING, SessionStatus.DONE, SessionStatus.FAILED]
+_ORDER = [
+    SessionStatus.CREATED,
+    SessionStatus.CAPTURING,
+    SessionStatus.UPLOADING,
+    SessionStatus.UPLOADED,
+    SessionStatus.ANALYSING,
+    SessionStatus.DONE,
+    SessionStatus.FAILED,
+]
 JSON_FIELDS = ("colour_sequence", "display_log", "result")
 
 

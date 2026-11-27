@@ -1,5 +1,6 @@
 import random
 import secrets
+from itertools import pairwise
 
 import pytest
 from pydantic import ValidationError
@@ -19,10 +20,10 @@ def generate(**overrides):
 def test_sequence_rules(run):
     steps = generate()
     assert len(steps) == 10 and [s.index for s in steps] == list(range(10))
-    assert all(a.colour != b.colour for a, b in zip(steps, steps[1:]))            # no colour twice in a row
-    assert all(300 <= s.duration_ms <= 600 for s in steps)                       # duration in range
+    assert all(a.colour != b.colour for a, b in pairwise(steps))  # no colour twice in a row
+    assert all(300 <= s.duration_ms <= 600 for s in steps)  # duration in range
     assert all(s.colour in PALETTE and s.rgb == PALETTE[s.colour] for s in steps)
-    assert all(b.offset_ms == a.offset_ms + a.duration_ms for a, b in zip(steps, steps[1:]))
+    assert all(b.offset_ms == a.offset_ms + a.duration_ms for a, b in pairwise(steps))
     # at most 3 changes in any 1 s window: any 4 consecutive change instants span more than 1000 ms
     starts = [s.offset_ms for s in steps]
     assert all(starts[i + 3] - starts[i] > 1000 for i in range(len(starts) - 3))
@@ -55,12 +56,15 @@ def test_sequences_differ_between_sessions():
     assert len({tuple((s.colour, s.duration_ms) for s in generate()) for _ in range(20)}) == 20
 
 
-@pytest.mark.parametrize("env", [
-    {"COLOUR_PALETTE": '{"white": [255, 255, 255]}'},                               # one colour can't alternate
-    {"COLOUR_STEP_MIN_MS": "700", "COLOUR_STEP_MAX_MS": "600"},
-    {"COLOUR_STEP_MIN_MS": "100", "COLOUR_STEP_MAX_MS": "300", "COLOUR_MAX_CHANGES_PER_SECOND": "3"},  # 100+100+300
-    {"COLOUR_PALETTE": '{"white": [255, 255, 256], "blue": [0, 0, 255]}'},          # not a colour
-])
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"COLOUR_PALETTE": '{"white": [255, 255, 255]}'},  # one colour can't alternate
+        {"COLOUR_STEP_MIN_MS": "700", "COLOUR_STEP_MAX_MS": "600"},
+        {"COLOUR_STEP_MIN_MS": "100", "COLOUR_STEP_MAX_MS": "300", "COLOUR_MAX_CHANGES_PER_SECOND": "3"},  # 100+100+300
+        {"COLOUR_PALETTE": '{"white": [255, 255, 256], "blue": [0, 0, 255]}'},  # not a colour
+    ],
+)
 def test_unsatisfiable_colour_settings_are_rejected(monkeypatch, env):
     for name, value in env.items():
         monkeypatch.setenv(name, value)

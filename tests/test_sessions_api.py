@@ -1,8 +1,10 @@
 """Liveness session API on fake Redis: lifecycle, tokens, just-in-time reveal, display log, tusd hooks,
 single use, rate limiting and the analysis job."""
+
 import json
 import threading
 import time
+from itertools import pairwise
 
 import httpx
 import pytest
@@ -62,6 +64,7 @@ def reveal_all(client, session):
 
 # --- create / status / tokens ------------------------------------------------------------------------------
 
+
 def test_create_returns_token_but_never_the_sequence(client, redis_inspect):
     response = client.post(SESSIONS, json={"device_id": "phone-1"})
     body = response.json()
@@ -105,16 +108,17 @@ def test_attempt_counts_sessions_of_the_device(client, redis_inspect):
 
 # --- SSE: just-in-time colour reveal ------------------------------------------------------------------------
 
+
 def test_colours_are_revealed_one_by_one_on_schedule(client, redis_inspect):
     session = create(client)
     events = reveal_all(client, session)
     assert [name for name, _, _ in events] == ["capture", "colour", "colour", "colour"]
     assert events[0][1] == {"lead_in_ms": 0, "steps": 3}
     sequence = stored(redis_inspect, session)["colour_sequence"]
-    for (_, data, _), step in zip(events[1:], sequence):
+    for (_, data, _), step in zip(events[1:], sequence, strict=True):
         assert data == {k: step[k] for k in ("index", "colour", "rgb", "duration_ms")}
     # each colour arrives only when it's due: no earlier than the previous one's duration
-    for (_, _, t0), (_, _, t1), step in zip(events[1:], events[2:], sequence):
+    for ((_, _, t0), (_, _, t1)), step in zip(pairwise(events[1:]), sequence, strict=False):  # last colour has no next
         assert t1 - t0 >= step["duration_ms"] / 1000 - 0.05
     assert stored(redis_inspect, session)["revealed_index"] == "2"
     assert stored(redis_inspect, session)["status"] == "capturing"
@@ -122,16 +126,19 @@ def test_colours_are_revealed_one_by_one_on_schedule(client, redis_inspect):
 
 def test_reconnecting_continues_without_repeating_colours(client):
     session = create(client)
-    first = read_events(client, session, until=None, stop_after=2)   # capture + colour 0, then drop
+    first = read_events(client, session, until=None, stop_after=2)  # capture + colour 0, then drop
     second = read_events(client, session, until=None, stop_after=2)  # capture + the next colour
     assert first[1][1]["index"] == 0 and second[1][1]["index"] == 1
 
 
 # --- display log --------------------------------------------------------------------------------------------
 
+
 def display_log(indices, start=1_000):
-    return {"recording_started_at_ms": start, "steps": [{"index": i, "shown_at_ms": start + 500 + 400 * i}
-                                                        for i in indices]}
+    return {
+        "recording_started_at_ms": start,
+        "steps": [{"index": i, "shown_at_ms": start + 500 + 400 * i} for i in indices],
+    }
 
 
 def test_display_log_rules(client):
@@ -147,6 +154,7 @@ def test_display_log_rules(client):
 
 # --- tusd hooks, single use, analysis, done -----------------------------------------------------------------
 
+
 def test_pre_create_validates_session_and_is_single_use(client):
     session = create(client)
     assert hook(client, "pre-create")["HTTPResponse"]["StatusCode"] == 401  # no metadata
@@ -161,7 +169,10 @@ def test_full_flow_hooks_to_done(client, redis_inspect, monkeypatch, tmp_path):
     session = create(client)
     reveal_all(client, session)
     url = f"{SESSIONS}/{session['session_id']}"
-    assert client.post(f"{url}/display-log", json=display_log([0, 1, 2]), headers=auth(session["token"])).status_code == 204
+    assert (
+        client.post(f"{url}/display-log", json=display_log([0, 1, 2]), headers=auth(session["token"])).status_code
+        == 204
+    )
 
     events, listener = [], threading.Thread(target=lambda: events.extend(read_events(client, session)))
     listener.start()
@@ -175,11 +186,17 @@ def test_full_flow_hooks_to_done(client, redis_inspect, monkeypatch, tmp_path):
     assert job == {"session_id": session["session_id"], "upload_id": "up1"}
 
     # run the worker's job with the verifier stubbed (the real one is exercised in test_colour_signals)
-    monkeypatch.setattr(analysis_module, "verify_video",
-                        lambda path, shown, config, regions: (CheckOutcome.PASS, {"correlation": 0.9}))
+    monkeypatch.setattr(
+        analysis_module, "verify_video", lambda path, shown, config, regions: (CheckOutcome.PASS, {"correlation": 0.9})
+    )
     audit = SQLiteAuditStore(tmp_path / "audit.sqlite3")
-    service = AnalysisService(client.app.state.sessions.repo, client.app.state.sessions, audit,
-                              client.app.state.sessions.settings, regions=None)
+    service = AnalysisService(
+        client.app.state.sessions.repo,
+        client.app.state.sessions,
+        audit,
+        client.app.state.sessions.settings,
+        regions=None,
+    )
     client.portal.call(service.run, job)
     listener.join(timeout=10)
 
@@ -197,8 +214,13 @@ def test_analysis_without_display_log_asks_for_retry(client, tmp_path):
     hook(client, "pre-create", session)
     hook(client, "post-finish", session, "up2", Offset=10, Size=10)
     audit = SQLiteAuditStore(tmp_path / "audit.sqlite3")
-    service = AnalysisService(client.app.state.sessions.repo, client.app.state.sessions, audit,
-                              client.app.state.sessions.settings, regions=None)
+    service = AnalysisService(
+        client.app.state.sessions.repo,
+        client.app.state.sessions,
+        audit,
+        client.app.state.sessions.settings,
+        regions=None,
+    )
     client.portal.call(service.run, {"session_id": session["session_id"], "upload_id": "up2"})
     assert audit.get(session["session_id"])["error"] == "missing display log"
     status = client.get(f"{SESSIONS}/{session['session_id']}", headers=auth(session["token"])).json()
@@ -221,6 +243,7 @@ def test_hooks_for_unknown_or_malformed_ids_are_ignored(client, redis_inspect):
 
 # --- tus proxy ----------------------------------------------------------------------------------------------
 
+
 @pytest.fixture
 def fake_tusd(client):
     seen, real = [], client.app.state.tusd
@@ -231,7 +254,9 @@ def fake_tusd(client):
             return httpx.Response(201, headers={"Location": "http://tusd:8080/files/abc123", "Tus-Resumable": "1.0.0"})
         return httpx.Response(204, headers={"Upload-Offset": str(len(request.content)), "Tus-Resumable": "1.0.0"})
 
-    client.app.state.tusd = httpx.AsyncClient(base_url="http://tusd:8080/files/", transport=httpx.MockTransport(handler))
+    client.app.state.tusd = httpx.AsyncClient(
+        base_url="http://tusd:8080/files/", transport=httpx.MockTransport(handler)
+    )
     yield seen
     client.app.state.tusd = real
 
@@ -240,9 +265,11 @@ def test_tus_upload_is_proxied_to_tusd(client, fake_tusd):
     created = client.post("/v1/liveness/uploads", headers={"Tus-Resumable": "1.0.0", "Upload-Length": "5"})
     assert created.status_code == 201
     assert created.headers["location"] == "http://testserver/v1/liveness/uploads/abc123"
-    patched = client.patch("/v1/liveness/uploads/abc123", content=b"hello",
-                           headers={"Tus-Resumable": "1.0.0", "Upload-Offset": "0",
-                                    "Content-Type": "application/offset+octet-stream"})
+    patched = client.patch(
+        "/v1/liveness/uploads/abc123",
+        content=b"hello",
+        headers={"Tus-Resumable": "1.0.0", "Upload-Offset": "0", "Content-Type": "application/offset+octet-stream"},
+    )
     assert patched.status_code == 204 and fake_tusd[1].content == b"hello"
 
 

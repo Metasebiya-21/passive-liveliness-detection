@@ -5,6 +5,7 @@
 Resumable: finished files are skipped and partial ones continue where they stopped, so just run it again after an
 interruption. Licence: CC BY-NC 4.0, non-commercial use only.
 """
+
 import asyncio
 import json
 import os
@@ -50,15 +51,29 @@ async def download(name, size, token, limit, progress):
         # %2F-encoded path = single-file download; -L follows the redirect to signed storage (curl drops the
         # Authorization header for the other host); -C - resumes a partial file
         process = await asyncio.create_subprocess_exec(
-            "curl", "-sS", "-L", "-C", "-", "--retry", "5", "--retry-delay", "10",
-            "-H", f"Authorization: Bearer {token}", "-o", str(out),
-            f"{API}/download/{DATASET}/{urllib.parse.quote(name, safe='')}")
+            "curl",
+            "-sS",
+            "-L",
+            "-C",
+            "-",
+            "--retry",
+            "5",
+            "--retry-delay",
+            "10",
+            "-H",
+            f"Authorization: Bearer {token}",
+            "-o",
+            str(out),
+            f"{API}/download/{DATASET}/{urllib.parse.quote(name, safe='')}",
+        )
         await process.wait()
     ok = out.exists() and out.stat().st_size == size
     progress["ok" if ok else "failed"] += 1
     done = progress["have"] + progress["ok"] + progress["failed"]
-    print(f"[{done}/{progress['total']}] {'ok    ' if ok else 'FAILED'} {out.relative_to(DEST)} ({size / 1e6:.1f} MB)",
-          flush=True)
+    print(
+        f"[{done}/{progress['total']}] {'ok    ' if ok else 'FAILED'} {out.relative_to(DEST)} ({size / 1e6:.1f} MB)",
+        flush=True,
+    )
     return ok
 
 
@@ -72,8 +87,10 @@ async def main():
     progress = {"total": len(files), "have": 0, "ok": 0, "failed": 0}
     limit = asyncio.Semaphore(CONCURRENCY)
     results = await asyncio.gather(*(download(name, size, token, limit, progress) for name, size in files))
-    print(f"done: {progress['ok']} downloaded, {progress['have']} already present, {progress['failed']} failed",
-          flush=True)
+    print(
+        f"done: {progress['ok']} downloaded, {progress['have']} already present, {progress['failed']} failed",
+        flush=True,
+    )
     return 0 if all(results) else 1
 
 

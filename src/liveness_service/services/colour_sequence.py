@@ -1,4 +1,5 @@
 """Random colour sequence for one session's colour challenge. Unpredictable: every choice comes from `secrets`."""
+
 import secrets
 from dataclasses import asdict, dataclass
 
@@ -6,10 +7,10 @@ from dataclasses import asdict, dataclass
 @dataclass(frozen=True)
 class ColourStep:
     index: int
-    colour: str               # palette name
+    colour: str  # palette name
     rgb: tuple[int, int, int]  # what the phone puts on screen
     duration_ms: int
-    offset_ms: int            # planned start, relative to the first step
+    offset_ms: int  # planned start, relative to the first step
 
     def to_dict(self):
         return asdict(self)
@@ -27,7 +28,7 @@ def generate(palette, length, min_ms, max_ms, max_changes_per_second):
         # Colour changes happen at step starts. "At most k per second" means any k+1 consecutive starts span
         # more than 1000 ms: this step plus the k-1 before it must last > 1000 ms in total.
         k = max_changes_per_second
-        previous = sum(s.duration_ms for s in steps[len(steps) - (k - 1):]) if k > 1 else 0
+        previous = sum(s.duration_ms for s in steps[len(steps) - (k - 1) :]) if k > 1 else 0
         low = max(min_ms, 1001 - previous) if index >= k - 1 else min_ms
         duration = low + secrets.randbelow(max_ms - low + 1)
         steps.append(ColourStep(index, colour, tuple(palette[colour]), duration, offset))

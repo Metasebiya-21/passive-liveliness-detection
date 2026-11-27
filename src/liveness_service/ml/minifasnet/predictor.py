@@ -1,4 +1,5 @@
 """One anti-spoofing model: loads a weights file once, then classifies face patches."""
+
 import os
 
 import torch
@@ -18,10 +19,10 @@ class AntiSpoofModel:
 
         state_dict = torch.load(model_path, map_location=device, weights_only=True)
         # strip DataParallel's 'module.' prefix
-        state_dict = {k[7:] if k.startswith('module.') else k: v for k, v in state_dict.items()}
+        state_dict = {k[7:] if k.startswith("module.") else k: v for k, v in state_dict.items()}
         # checkpoints from training hold the whole MultiFTNet: keep only its 'model.' classifier, drop FTGenerator
-        if any(k.startswith('model.') for k in state_dict):
-            state_dict = {k[6:]: v for k, v in state_dict.items() if k.startswith('model.')}
+        if any(k.startswith("model.") for k in state_dict):
+            state_dict = {k[6:]: v for k, v in state_dict.items() if k.startswith("model.")}
         self.model.load_state_dict(state_dict)
         self.model.eval()
 

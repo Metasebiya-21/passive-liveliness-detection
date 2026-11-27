@@ -3,13 +3,20 @@
 verify_video()   video file -> per-frame colour traces -> verify_traces()
 verify_traces()  traces + what was shown -> scores + pass / fail / inconclusive
 """
+
 import cv2
 import numpy as np
 
 from liveness_service.exceptions import VideoUnreadableError
 from liveness_service.ml.colour_challenge.signals import (
-    best_lag_correlation, chromaticity, decide, expected_signal, resample, response_amplitude,
-    snr_from_correlation, step_match_rate,
+    best_lag_correlation,
+    chromaticity,
+    decide,
+    expected_signal,
+    resample,
+    response_amplitude,
+    snr_from_correlation,
+    step_match_rate,
 )
 
 
@@ -52,11 +59,16 @@ def verify_traces(t_ms, skin_rgb, background_rgb, shown, config):
     expected_u = expected_signal(grid, shown)
     scores["face_amplitude"] = response_amplitude(face_u)
     background_amplitude = response_amplitude(background[window])
-    scores["face_bg_ratio"] = (scores["face_amplitude"] / background_amplitude if background_amplitude > 0
-                               else float("inf"))
+    scores["face_bg_ratio"] = (
+        scores["face_amplitude"] / background_amplitude if background_amplitude > 0 else float("inf")
+    )
     lag_ms, correlation = best_lag_correlation(face_u, expected_u, config.resample_hz, config.max_lag_ms)
-    scores.update(lag_ms=float(lag_ms), correlation=float(correlation), snr=snr_from_correlation(correlation),
-                  step_match_rate=float(step_match_rate(t_ms, face, shown, lag_ms, config.step_window_ms)))
+    scores.update(
+        lag_ms=float(lag_ms),
+        correlation=float(correlation),
+        snr=snr_from_correlation(correlation),
+        step_match_rate=float(step_match_rate(t_ms, face, shown, lag_ms, config.step_window_ms)),
+    )
     return decide(scores, config), scores
 
 

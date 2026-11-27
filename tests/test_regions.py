@@ -13,8 +13,9 @@ FACE = REPO / "images" / "sample" / "image_T1.jpg"  # 480x640 photo, face about 
 
 @pytest.fixture(scope="module")
 def regions():
-    return FaceRegions(REPO / Settings.model_fields["yunet_model_path"].default,
-                       Settings.model_fields["yunet_score_threshold"].default)
+    return FaceRegions(
+        REPO / Settings.model_fields["yunet_model_path"].default, Settings.model_fields["yunet_score_threshold"].default
+    )
 
 
 def test_finds_face_that_fills_a_4k_frame(regions):

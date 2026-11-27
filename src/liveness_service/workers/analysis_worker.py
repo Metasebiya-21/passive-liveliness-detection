@@ -2,6 +2,7 @@
 
 Run several for throughput; each handles one job at a time.
 """
+
 import asyncio
 import logging
 import signal
@@ -26,9 +27,13 @@ async def run():
     repository = SessionRepository(settings.session_ttl_seconds)
     redis = RedisManager(LoggerProvider(), settings).add(repository)
     await redis.connect()
-    analysis = AnalysisService(repository, SessionService(repository, settings),
-                               SQLiteAuditStore(settings.audit_db_path), settings,
-                               FaceRegions(settings.yunet_model_path, settings.yunet_score_threshold))
+    analysis = AnalysisService(
+        repository,
+        SessionService(repository, settings),
+        SQLiteAuditStore(settings.audit_db_path),
+        settings,
+        FaceRegions(settings.yunet_model_path, settings.yunet_score_threshold),
+    )
 
     stop = asyncio.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):  # finish the current job, then exit

@@ -1,4 +1,5 @@
 """tusd's HTTP hooks (tusd -hooks-http .../hooks/tus). Keep this route reachable only from tusd."""
+
 from fastapi import APIRouter, Request
 
 from liveness_service.core.security import SESSION_ID, UPLOAD_ID
@@ -18,8 +19,9 @@ async def tus_hook(hook: TusdHook, request: Request):
         try:
             await uploads.authorize_upload(upload.MetaData)
         except SessionError as err:
-            return TusdHookResponse(RejectUpload=True,
-                                    HTTPResponse=HookHTTPResponse(StatusCode=err.status_code, Body=err.detail))
+            return TusdHookResponse(
+                RejectUpload=True, HTTPResponse=HookHTTPResponse(StatusCode=err.status_code, Body=err.detail)
+            )
         return TusdHookResponse()
 
     # post-* hooks: the metadata was validated at pre-create; ignore anything that doesn't look like ours

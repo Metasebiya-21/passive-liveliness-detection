@@ -1,4 +1,5 @@
 """Per-frame colour measurement: skin (forehead + both cheeks) and a background ring around the face."""
+
 import cv2
 import numpy as np
 
@@ -31,9 +32,9 @@ def skin_boxes(face, width, height):
     eye_y = (rey + ley) / 2
     left_x, right_x = min(rex, lex), max(rex, lex)
     boxes = [
-        (left_x, eye_y - 0.65 * d, right_x, eye_y - 0.3 * d),                      # forehead, above the brows
-        (left_x - 0.25 * d, eye_y + 0.35 * d, left_x + 0.2 * d, eye_y + 0.75 * d),   # cheek under one eye
-        (right_x - 0.2 * d, eye_y + 0.35 * d, right_x + 0.25 * d, eye_y + 0.75 * d), # cheek under the other
+        (left_x, eye_y - 0.65 * d, right_x, eye_y - 0.3 * d),  # forehead, above the brows
+        (left_x - 0.25 * d, eye_y + 0.35 * d, left_x + 0.2 * d, eye_y + 0.75 * d),  # cheek under one eye
+        (right_x - 0.2 * d, eye_y + 0.35 * d, right_x + 0.25 * d, eye_y + 0.75 * d),  # cheek under the other
     ]
     return [_clip(b, width, height) for b in boxes]
 
@@ -42,22 +43,28 @@ def _ring_mean(rgb, bbox, width, height, inner=1.3, outer=1.8):
     """Mean colour between the face box scaled by `inner` and by `outer` (hair and shoulders mostly excluded)."""
     x, y, bw, bh = bbox
     cx, cy = x + bw / 2, y + bh / 2
-    x0, y0, x1, y1 = _clip((cx - bw * outer / 2, cy - bh * outer / 2, cx + bw * outer / 2, cy + bh * outer / 2),
-                           width, height)
+    x0, y0, x1, y1 = _clip(
+        (cx - bw * outer / 2, cy - bh * outer / 2, cx + bw * outer / 2, cy + bh * outer / 2), width, height
+    )
     if x1 <= x0 or y1 <= y0:
         return None
     mask = np.ones((y1 - y0, x1 - x0), bool)
-    ix0, iy0, ix1, iy1 = _clip((cx - bw * inner / 2, cy - bh * inner / 2, cx + bw * inner / 2, cy + bh * inner / 2),
-                               width, height)
-    mask[max(iy0 - y0, 0):max(iy1 - y0, 0), max(ix0 - x0, 0):max(ix1 - x0, 0)] = False
+    ix0, iy0, ix1, iy1 = _clip(
+        (cx - bw * inner / 2, cy - bh * inner / 2, cx + bw * inner / 2, cy + bh * inner / 2), width, height
+    )
+    mask[max(iy0 - y0, 0) : max(iy1 - y0, 0), max(ix0 - x0, 0) : max(ix1 - x0, 0)] = False
     pixels = rgb[y0:y1, x0:x1][mask]
     return pixels.mean(axis=0) if len(pixels) else None
 
 
 def _clip(box, width, height):
     x0, y0, x1, y1 = box
-    return (int(np.clip(x0, 0, width)), int(np.clip(y0, 0, height)),
-            int(np.clip(x1, 0, width)), int(np.clip(y1, 0, height)))
+    return (
+        int(np.clip(x0, 0, width)),
+        int(np.clip(y0, 0, height)),
+        int(np.clip(x1, 0, width)),
+        int(np.clip(y1, 0, height)),
+    )
 
 
 def _mean(rgb, box):

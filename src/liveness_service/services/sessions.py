@@ -1,5 +1,6 @@
 """Liveness session lifecycle: create, authorize, status, display log, and the event stream with the
 just-in-time colour reveal."""
+
 import logging
 import time
 import uuid
@@ -36,12 +37,24 @@ class SessionService:
         session_id = str(uuid.uuid4())
         created_at = int(time.time())
         expires_at = created_at + s.session_ttl_seconds
-        steps = colour_sequence.generate(s.colour_palette, s.colour_sequence_length, s.colour_step_min_ms,
-                                         s.colour_step_max_ms, s.colour_max_changes_per_second)
-        await self.repo.create(session_id, {
-            "status": SessionStatus.CREATED, "created_at": created_at, "expires_at": expires_at,
-            "colour_sequence": [step.to_dict() for step in steps], "revealed_index": -1, "attempt": attempt,
-        })
+        steps = colour_sequence.generate(
+            s.colour_palette,
+            s.colour_sequence_length,
+            s.colour_step_min_ms,
+            s.colour_step_max_ms,
+            s.colour_max_changes_per_second,
+        )
+        await self.repo.create(
+            session_id,
+            {
+                "status": SessionStatus.CREATED,
+                "created_at": created_at,
+                "expires_at": expires_at,
+                "colour_sequence": [step.to_dict() for step in steps],
+                "revealed_index": -1,
+                "attempt": attempt,
+            },
+        )
         logger.info("liveness session %s created (attempt %s)", session_id, attempt)  # never log the sequence
         return session_id, issue_session_token(session_id, expires_at), expires_at
 
@@ -107,8 +120,11 @@ class SessionService:
 
             keepalive_at = now_ms() + s.keepalive_seconds * 1000
             while True:
-                reveal_at = (start_ms + steps[next_index].offset_ms - s.colour_reveal_lead_ms
-                             if next_index < len(steps) else float("inf"))
+                reveal_at = (
+                    start_ms + steps[next_index].offset_ms - s.colour_reveal_lead_ms
+                    if next_index < len(steps)
+                    else float("inf")
+                )
                 wait_ms = max(0.0, min(reveal_at, keepalive_at) - now_ms())
                 message = await subscription.next_message(wait_ms / 1000)
                 if message:
@@ -118,8 +134,12 @@ class SessionService:
                     continue
                 if now_ms() >= reveal_at:
                     step = steps[next_index]
-                    yield "colour", ColourStepEvent(index=step.index, colour=step.colour, rgb=step.rgb,
-                                                    duration_ms=step.duration_ms)
+                    yield (
+                        "colour",
+                        ColourStepEvent(
+                            index=step.index, colour=step.colour, rgb=step.rgb, duration_ms=step.duration_ms
+                        ),
+                    )
                     await self.repo.update(session_id, revealed_index=next_index)
                     next_index += 1
                 elif now_ms() >= keepalive_at:
