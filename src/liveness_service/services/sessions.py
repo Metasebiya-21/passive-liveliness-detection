@@ -6,8 +6,10 @@ import time
 import uuid
 
 from liveness_service.core.security import issue_session_token, verify_session_token
+from liveness_service.core.settings import Settings
 from liveness_service.enums import Decision, SessionStatus
 from liveness_service.exceptions import RateLimited, SessionConflict, SessionGone
+from liveness_service.repositories.session_repository import SessionRepository
 from liveness_service.schemas.outbound.liveness import Capture, ColourStepEvent, Done
 from liveness_service.services import colour_sequence
 
@@ -19,7 +21,7 @@ def now_ms():
 
 
 class SessionService:
-    def __init__(self, repository, settings):
+    def __init__(self, repository: SessionRepository, settings: Settings):
         self.repo = repository
         self.settings = settings
 

@@ -7,6 +7,7 @@ import time
 from redis.exceptions import WatchError
 
 from liveness_service.core.redis import RedisDependent
+from liveness_service.core.settings import Settings
 from liveness_service.enums import SessionStatus
 
 SESSION_KEY = "liveness:session:{}"
@@ -28,9 +29,9 @@ JSON_FIELDS = ("colour_sequence", "display_log", "result")
 
 
 class SessionRepository(RedisDependent):
-    def __init__(self, ttl_seconds):
+    def __init__(self, settings: Settings):
         self.redis = None  # set by RedisManager.connect() through attach()
-        self.ttl = ttl_seconds
+        self.ttl = settings.session_ttl_seconds
 
     def attach(self, redis_client):
         self.redis = redis_client

@@ -14,31 +14,25 @@ Run: uv run uvicorn liveness_service.api.http.app:app --host 0.0.0.0 --port 8000
 
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from liveness_service.api.http.routes import events, health, sessions, tus_hooks, uploads
-from liveness_service.core import tusd_client
-from liveness_service.core.logger import LoggerProvider
+from liveness_service.container import build_container
 from liveness_service.core.redis import RedisManager
 from liveness_service.core.settings import get_settings
 from liveness_service.exceptions import RateLimited, SessionError
-from liveness_service.repositories.session_repository import SessionRepository
-from liveness_service.services.sessions import SessionService
-from liveness_service.services.uploads import UploadService
 
 
 @asynccontextmanager
 async def lifespan(app):
-    settings = get_settings()  # fail at startup, not on the first request, if settings or Vault are wrong
-    repository = SessionRepository(settings.session_ttl_seconds)
-    redis = RedisManager(LoggerProvider(), settings).add(repository)
+    # get_settings() here: fail at startup, not on the first request, if settings or Vault are wrong
+    container = app.state.container = build_container(get_settings())
+    redis, tusd = container.resolve(RedisManager), container.resolve(httpx.AsyncClient)
     await redis.connect()
-    app.state.sessions = SessionService(repository, settings)
-    app.state.uploads = UploadService(repository, app.state.sessions)
-    app.state.tusd = tusd_client.create_client()
     yield
-    await app.state.tusd.aclose()
+    await tusd.aclose()
     await redis.disconnect()
 
 

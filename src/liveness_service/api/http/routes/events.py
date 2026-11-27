@@ -2,9 +2,10 @@
 
 import json
 
-from fastapi import APIRouter, Header, Request
+from fastapi import APIRouter, Header
 from fastapi.responses import StreamingResponse
 
+from liveness_service.api.http.dependencies import Sessions
 from liveness_service.core.security import bearer_token
 from liveness_service.schemas.outbound.http import error_responses
 
@@ -23,9 +24,9 @@ SSE_DOC = {
 @router.get(
     "/{session_id}/events", response_class=StreamingResponse, responses={**SSE_DOC, **error_responses(401, 410)}
 )
-async def session_events(session_id: str, request: Request, authorization: str | None = Header(None)):
+async def session_events(session_id: str, sessions: Sessions, authorization: str | None = Header(None)):
     # access errors (401 / 410) raise here, before the 200 and the stream start
-    events = await request.app.state.sessions.open_events(session_id, bearer_token(authorization))
+    events = await sessions.open_events(session_id, bearer_token(authorization))
 
     async def stream():
         async for item in events:

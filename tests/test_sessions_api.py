@@ -10,12 +10,26 @@ import httpx
 import pytest
 
 from liveness_service.core.security import issue_session_token
+from liveness_service.core.settings import Settings
 from liveness_service.enums import CheckOutcome
-from liveness_service.repositories.audit_repository import SQLiteAuditStore
+from liveness_service.repositories.audit_repository import AuditStore, SQLiteAuditStore
+from liveness_service.repositories.session_repository import SessionRepository
 from liveness_service.services import analysis as analysis_module
 from liveness_service.services.analysis import AnalysisService
+from liveness_service.services.sessions import SessionService
 
 SESSIONS = "/v1/liveness/sessions"
+
+
+def resolve(client, service, **kwargs):
+    return client.app.state.container.resolve(service, **kwargs)
+
+
+def analysis_service(client, tmp_path, **deps):
+    """The worker's AnalysisService from the app's container, on a temp audit DB and without YuNet (tests stub
+    the verifier); deps replace storage / tusd."""
+    client.app.state.container.register(AuditStore, instance=SQLiteAuditStore(tmp_path / "audit.sqlite3"))
+    return resolve(client, AnalysisService, regions=None, **deps)
 
 
 def create(client, **body):
@@ -189,14 +203,7 @@ def test_full_flow_hooks_to_done(client, redis_inspect, monkeypatch, tmp_path):
     monkeypatch.setattr(
         analysis_module, "verify_video", lambda path, shown, config, regions: (CheckOutcome.PASS, {"correlation": 0.9})
     )
-    audit = SQLiteAuditStore(tmp_path / "audit.sqlite3")
-    service = AnalysisService(
-        client.app.state.sessions.repo,
-        client.app.state.sessions,
-        audit,
-        client.app.state.sessions.settings,
-        regions=None,
-    )
+    service = analysis_service(client, tmp_path)
     client.portal.call(service.run, job)
     listener.join(timeout=10)
 
@@ -205,7 +212,7 @@ def test_full_flow_hooks_to_done(client, redis_inspect, monkeypatch, tmp_path):
     assert events[0][1] == {"offset": 50, "size": 100} and events[-1][1] == {"decision": "live"}
     assert client.get(url, headers=auth(session["token"])).json() == {"status": "done", "decision": "live"}
     assert client.get(f"{url}/events", headers=auth(session["token"])).status_code == 410  # finished
-    record = audit.get(session["session_id"])
+    record = service.audit.get(session["session_id"])
     assert record["decision"] == "live" and record["scores"] == {"correlation": 0.9}
 
 
@@ -213,16 +220,9 @@ def test_analysis_without_display_log_asks_for_retry(client, tmp_path):
     session = create(client)
     hook(client, "pre-create", session)
     hook(client, "post-finish", session, "up2", Offset=10, Size=10)
-    audit = SQLiteAuditStore(tmp_path / "audit.sqlite3")
-    service = AnalysisService(
-        client.app.state.sessions.repo,
-        client.app.state.sessions,
-        audit,
-        client.app.state.sessions.settings,
-        regions=None,
-    )
+    service = analysis_service(client, tmp_path)
     client.portal.call(service.run, {"session_id": session["session_id"], "upload_id": "up2"})
-    assert audit.get(session["session_id"])["error"] == "missing display log"
+    assert service.audit.get(session["session_id"])["error"] == "missing display log"
     status = client.get(f"{SESSIONS}/{session['session_id']}", headers=auth(session["token"])).json()
     assert status == {"status": "done", "decision": "retry"}
 
@@ -242,7 +242,7 @@ def test_video_moves_to_s3_after_analysis(client, tmp_path, s3_fails):
     session = create(client)
     hook(client, "pre-create", session)
     hook(client, "post-finish", session, "up5", Offset=10, Size=10)
-    settings = client.app.state.sessions.settings
+    settings = resolve(client, Settings)
     settings.tusd_data_dir.mkdir(parents=True, exist_ok=True)
     (settings.tusd_data_dir / "up5").write_bytes(b"video")
     deleted = []
@@ -251,15 +251,7 @@ def test_video_moves_to_s3_after_analysis(client, tmp_path, s3_fails):
         transport=httpx.MockTransport(lambda r: deleted.append((r.method, r.url.path)) or httpx.Response(204)),
     )
     storage = FakeStorage(fail=s3_fails)
-    service = AnalysisService(
-        client.app.state.sessions.repo,
-        client.app.state.sessions,
-        SQLiteAuditStore(tmp_path / "audit.sqlite3"),
-        settings,
-        None,
-        storage,
-        tusd,
-    )
+    service = analysis_service(client, tmp_path, storage=storage, tusd=tusd)
     client.portal.call(service.run, {"session_id": session["session_id"], "upload_id": "up5"})
 
     status = client.get(f"{SESSIONS}/{session['session_id']}", headers=auth(session["token"])).json()
@@ -286,7 +278,7 @@ def test_stream_of_a_failed_session_ends_with_done(client):
     session = create(client)
     hook(client, "pre-create", session)
     hook(client, "post-terminate", session, "up4")
-    service = client.app.state.sessions
+    service = resolve(client, SessionService)
 
     async def first_event():
         async for event in service._events(session["session_id"], []):
@@ -301,7 +293,7 @@ def test_only_one_concurrent_final_status_wins(client):
 
     session = create(client)
     hook(client, "pre-create", session)
-    repo = client.app.state.sessions.repo
+    repo = resolve(client, SessionRepository)
 
     async def race():
         return await asyncio.gather(
@@ -322,7 +314,7 @@ def test_hooks_for_unknown_or_malformed_ids_are_ignored(client, redis_inspect):
 
 @pytest.fixture
 def fake_tusd(client):
-    seen, real = [], client.app.state.tusd
+    seen = []
 
     def handler(request):
         seen.append(request)
@@ -330,11 +322,9 @@ def fake_tusd(client):
             return httpx.Response(201, headers={"Location": "http://tusd:8080/files/abc123", "Tus-Resumable": "1.0.0"})
         return httpx.Response(204, headers={"Upload-Offset": str(len(request.content)), "Tus-Resumable": "1.0.0"})
 
-    client.app.state.tusd = httpx.AsyncClient(
-        base_url="http://tusd:8080/files/", transport=httpx.MockTransport(handler)
-    )
-    yield seen
-    client.app.state.tusd = real
+    fake = httpx.AsyncClient(base_url="http://tusd:8080/files/", transport=httpx.MockTransport(handler))
+    client.app.state.container.register(httpx.AsyncClient, instance=fake)  # the last registration wins
+    return seen
 
 
 def test_tus_upload_is_proxied_to_tusd(client, fake_tusd):
