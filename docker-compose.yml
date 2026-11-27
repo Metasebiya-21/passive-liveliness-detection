@@ -1,5 +1,6 @@
-# Local dev stack: api, worker, redis, tusd.   docker compose up --build
-# The app only talks to the api (port 8000); tusd and redis stay on the compose network.
+# Local dev stack: api, worker, redis, tusd, minio.   docker compose up --build
+# The app only talks to the api (port 8000); tusd, redis and minio stay on the compose network.
+# Analysed videos land in MinIO: console on http://localhost:9001 (COMPOSE_MINIO_USER / COMPOSE_MINIO_PASSWORD).
 x-service-env: &service-env
   REDIS_URL: redis://:${COMPOSE_REDIS_PASSWORD:-liveness-dev}@redis:6379/0
   TUSD_URL: http://tusd:8080/files/
@@ -34,14 +35,40 @@ services:
     environment:
       <<: *service-env
       AUDIT_DB_PATH: /app/var/audit.sqlite3
-      # move analysed videos to S3 (see .env.example); unset, they stay in the uploads volume
-      # S3_BUCKET: liveness-captures
-      # S3_ENDPOINT_URL: http://minio:9000
-      # S3_ACCESS_KEY_ID: ...
-      # S3_SECRET_ACCESS_KEY: ...
+      # analysed videos move to MinIO (see .env.example). shortcut: the worker uses MinIO's root user; give it a
+      # put-only user if this stack ever holds real captures.
+      S3_BUCKET: liveness-captures
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ${COMPOSE_MINIO_USER:-liveness}
+      S3_SECRET_ACCESS_KEY: ${COMPOSE_MINIO_PASSWORD:-liveness-dev}
     volumes: ["uploads:/data:ro", "audit:/app/var"]
     depends_on:
       redis: {condition: service_healthy}
+      minio-init: {condition: service_completed_successfully}  # the worker checks the bucket at startup
+
+  minio:  # MinIO no longer publishes images; pgsty/minio is a maintained build of it (with its client as `mcli`)
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${COMPOSE_MINIO_USER:-liveness}
+      MINIO_ROOT_PASSWORD: ${COMPOSE_MINIO_PASSWORD:-liveness-dev}  # MinIO needs at least 8 characters
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]  # S3 API and console, this machine only
+    volumes: ["captures:/data"]
+    healthcheck:
+      test: ["CMD", "mcli", "ready", "local"]
+      interval: 2s
+      retries: 15
+
+  minio-init:  # creates the bucket once; same image, so nothing extra to pull
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    entrypoint: ["/bin/sh", "-c", "mcli alias set compose http://minio:9000 \"$$MINIO_ROOT_USER\" \"$$MINIO_ROOT_PASSWORD\"
+                 && mcli mb --ignore-existing compose/liveness-captures"]
+    environment:
+      MINIO_ROOT_USER: ${COMPOSE_MINIO_USER:-liveness}
+      MINIO_ROOT_PASSWORD: ${COMPOSE_MINIO_PASSWORD:-liveness-dev}
+    depends_on:
+      minio: {condition: service_healthy}
 
   uploads-init:  # a new volume is root-owned; tusd runs as uid 1000. Any small local image with chown will do.
     image: redis:7.4-alpine
@@ -63,3 +90,4 @@ services:
 volumes:
   uploads:   # tusd writes, api and worker read
   audit:     # worker's SQLite audit store
+  captures:  # MinIO: analysed videos, kept for later use
