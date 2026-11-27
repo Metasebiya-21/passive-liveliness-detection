@@ -20,3 +20,5 @@ src/model_development/demo/annotated.mp4
 .DS_Store
 # kprokofi light-weight-face-anti-spoofing download (zips, weights); the ONNX model used goes in resources/
 light-weight-face-anti-spoofing-model-and-weight/
+# MN3 ONNX weights for the lightweight backend (download, see README)
+resources/lightweight/*.onnx
