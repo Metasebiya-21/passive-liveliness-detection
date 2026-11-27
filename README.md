@@ -72,7 +72,7 @@ src/liveness_service/
 │   └── ensemble/          MiniFASNet + MN3: real only if both say real
 └── workers/               liveness-worker
 src/model_development/     notebooks to train, validate and test MiniFASNet
-resources/                 MiniFASNet weights, YuNet face detector (RetinaFace detector: unused, kept for comparison)
+resources/                 MiniFASNet weights, YuNet face detector
 tests/
 ```
 

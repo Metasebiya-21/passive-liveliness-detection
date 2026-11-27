@@ -6,9 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "numpy",
-    # headless: no GUI libs needed on servers. <5: was for RetinaFace's Caffe loader (dropped in 5.x); nothing uses
-    # it since the checker moved to YuNet, so the pin can go once the tests pass on OpenCV 5
-    "opencv-python-headless<5",
+    "opencv-python-headless",  # headless: no GUI libs needed on servers
 ]
 
 [project.optional-dependencies]
