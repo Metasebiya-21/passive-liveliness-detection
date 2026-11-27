@@ -1,7 +1,8 @@
 """tusd's HTTP hooks (tusd -hooks-http .../hooks/tus). Keep this route reachable only from tusd."""
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter
 
+from liveness_service.api.http.dependencies import Uploads
 from liveness_service.core.security import SESSION_ID, UPLOAD_ID
 from liveness_service.exceptions import SessionError
 from liveness_service.schemas.inbound.tusd_hook import TusdHook
@@ -11,8 +12,7 @@ router = APIRouter(tags=["tusd"])
 
 
 @router.post("/hooks/tus", response_model=TusdHookResponse, response_model_exclude_none=True)
-async def tus_hook(hook: TusdHook, request: Request):
-    uploads = request.app.state.uploads
+async def tus_hook(hook: TusdHook, uploads: Uploads):
     upload = hook.Event.Upload
 
     if hook.Type == "pre-create":  # the only hook that can reject an upload

@@ -5,13 +5,15 @@ import time
 
 from liveness_service.enums import Decision, SessionStatus
 from liveness_service.exceptions import SessionConflict, SessionGone
+from liveness_service.repositories.session_repository import SessionRepository
 from liveness_service.schemas.outbound.liveness import Uploaded, UploadProgress
+from liveness_service.services.sessions import SessionService
 
 logger = logging.getLogger(__name__)
 
 
 class UploadService:
-    def __init__(self, repository, sessions):
+    def __init__(self, repository: SessionRepository, sessions: SessionService):
         self.repo = repository
         self.sessions = sessions
 

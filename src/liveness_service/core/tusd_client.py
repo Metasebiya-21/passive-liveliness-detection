@@ -5,7 +5,7 @@ import logging
 import httpx
 from fastapi import HTTPException, Response
 
-from liveness_service.core.settings import get_settings
+from liveness_service.core.settings import Settings
 
 log = logging.getLogger(__name__)
 
@@ -23,16 +23,17 @@ HOP_BY_HOP = {
 }
 
 
-def create_client():
-    return httpx.AsyncClient(base_url=str(get_settings().tusd_url), timeout=httpx.Timeout(30, connect=5))
+def create_client(settings: Settings):
+    return httpx.AsyncClient(base_url=str(settings.tusd_url), timeout=httpx.Timeout(30, connect=5))
 
 
-async def forward(request, path, upload_url_for):
-    """Send `request` to tusd at `path`; upload_url_for(upload_id) builds the URL the app should use instead."""
+async def forward(tusd, request, path, upload_url_for):
+    """Send `request` through `tusd` (a create_client() client) to `path`.
+    upload_url_for(upload_id) builds the URL the app should use instead of tusd's."""
     headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_BY_HOP}
     body = request.stream() if request.method in ("POST", "PATCH") else None  # stream chunks, don't buffer them
     try:
-        r = await request.app.state.tusd.request(request.method, path, headers=headers, content=body)
+        r = await tusd.request(request.method, path, headers=headers, content=body)
     except httpx.HTTPError as err:
         log.exception("tusd request failed")
         raise HTTPException(502, "upload server unavailable") from err

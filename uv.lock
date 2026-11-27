@@ -1300,6 +1300,7 @@ api = [
     { name = "fastapi" },
     { name = "httpx" },
     { name = "hvac" },
+    { name = "punq" },
     { name = "pydantic-settings" },
     { name = "redis" },
     { name = "scipy" },
@@ -1342,6 +1343,7 @@ requires-dist = [
     { name = "numpy" },
     { name = "opencv-python-headless" },
     { name = "pillow", marker = "extra == 'train'" },
+    { name = "punq", marker = "extra == 'api'", specifier = ">=0.9.0" },
     { name = "pydantic-settings", marker = "extra == 'api'", specifier = ">=2.16.3" },
     { name = "redis", marker = "extra == 'api'", specifier = ">=5" },
     { name = "scipy", marker = "extra == 'api'", specifier = ">=1.18.1" },
@@ -2327,6 +2329,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/20/e5/16ff212c1e452235a90aeb09066144d0c5a6a8c0834397e03f5224495c4e/ptyprocess-0.7.0.tar.gz", hash = "sha256:5c5d0a3b48ceee0b48485e0c26037c0acd7d29765ca3fbb5cb3831d347423220", size = 70762, upload-time = "2020-12-28T15:15:30.155Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/22/a6/858897256d0deac81a172289110f31629fc4cee19b6f01283303e18c8db3/ptyprocess-0.7.0-py2.py3-none-any.whl", hash = "sha256:4b41f3967fce3af57cc7e94b888626c18bf37a083e3651ca8feeb66d492fef35", size = 13993, upload-time = "2020-12-28T15:15:28.35Z" },
+]
+
+[[package]]
+name = "punq"
+version = "0.9.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/0d/38/15118e8542ada95a49f63648b90bdfdd1115bbc2ed8caf3f0582d509dcc9/punq-0.9.0.tar.gz", hash = "sha256:85aab7455fac47ce1b099fcb7ea2d8e9f562014672e9d7d46e4cc8e60e19685d", size = 17848, upload-time = "2026-09-08T06:21:08.138Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4f/e3/f668dbcfd7f2fda95b850989640417e692a346bda688415801063dcf2504/punq-0.9.0-py3-none-any.whl", hash = "sha256:c8a3cc778776982cab170853c09a8712d98daae77bdd6516740c1360d41dc28c", size = 9644, upload-time = "2026-09-08T06:21:07.261Z" },
 ]
 
 [[package]]

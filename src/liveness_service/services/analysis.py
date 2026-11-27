@@ -6,12 +6,17 @@ import time
 
 import httpx
 
+from liveness_service.core.s3 import AsyncS3Client
+from liveness_service.core.settings import Settings
 from liveness_service.enums import Decision, SessionStatus
 from liveness_service.exceptions import VideoUnreadableError
+from liveness_service.ml.colour_challenge.regions import FaceRegions
 from liveness_service.ml.colour_challenge.signals import ShownStep, VerifierConfig
 from liveness_service.ml.colour_challenge.verifier import verify_video
-from liveness_service.repositories.audit_repository import AuditRecord
+from liveness_service.repositories.audit_repository import AuditRecord, AuditStore
+from liveness_service.repositories.session_repository import SessionRepository
 from liveness_service.schemas.outbound.liveness import Analysing
+from liveness_service.services.sessions import SessionService
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +44,17 @@ def shown_steps(session):
 
 
 class AnalysisService:
-    def __init__(self, repository, sessions, audit_store, settings, regions, storage=None, tusd=None):
+    def __init__(
+        self,
+        repository: SessionRepository,
+        sessions: SessionService,
+        audit_store: AuditStore,
+        settings: Settings,
+        regions: FaceRegions,
+        # plain (not `X | None`) hints so punq injects them when registered, and passes None when not
+        storage: AsyncS3Client = None,
+        tusd: httpx.AsyncClient = None,
+    ):
         self.repo = repository
         self.sessions = sessions
         self.audit = audit_store
