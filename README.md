@@ -67,7 +67,8 @@ src/liveness_service/
 ├── repositories/          Redis sessions/events/queue, SQLite audit
 ├── ml/colour_challenge/   face regions (YuNet) + verifier
 ├── ml/                    checker (face detector + one anti-spoofing backend) and the backends:
-│   └── minifasnet/        MiniFASNet: predictor, cropper, networks
+│   ├── minifasnet/        MiniFASNet: predictor, cropper, networks
+│   └── lightweight/       MN3 (light-weight-face-anti-spoofing), ONNX via OpenCV DNN
 └── workers/               liveness-worker
 src/model_development/     notebooks to train, validate and test MiniFASNet
 resources/                 MiniFASNet weights, RetinaFace detector, YuNet face detector
@@ -101,6 +102,13 @@ Each implementation under review lives on its own `review/...` branch, which onl
 `DEFAULT_BACKEND`.
 Pixels go in as BGR, 0–255, not normalised. Results depend on the camera and scene; use frames from a real camera
 with the whole face visible and turned less than about 30°.
+
+### Light-weight face anti-spoofing (MN3), branch `review/light-weight-face-anti-spoofing`
+
+The default backend on this branch. [kprokofi/light-weight-face-anti-spoofing](https://github.com/kprokofi/light-weight-face-anti-spoofing):
+a MobileNetV3 trained on CelebA-Spoof that classifies the face box (128×128) as real (class 0) or spoof (class 1).
+Put `anti-spoof-mn3.onnx` from that repo's README into `resources/lightweight/` (git-ignored, ~12 MB). It runs with
+OpenCV DNN, so it needs no torch extra. MiniFASNet stays available as `LivenessChecker("minifasnet")`.
 
 ### Retraining (notebooks)
 

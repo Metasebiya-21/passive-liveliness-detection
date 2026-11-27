@@ -11,7 +11,7 @@ from liveness_service.exceptions import VideoUnreadableError
 from liveness_service.ml import RESOURCES
 from liveness_service.ml.detector import FaceDetector
 
-DEFAULT_BACKEND = "minifasnet"
+DEFAULT_BACKEND = "lightweight"
 
 
 @dataclass
