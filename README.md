@@ -115,8 +115,8 @@ OpenCV DNN, so it needs no torch extra. MiniFASNet stays available as `LivenessC
 
 The default backend on this branch: `LivenessChecker("ensemble")` calls a face real only if MiniFASNet and MN3 both
 give it p_real > 0.5 (MiniFASNet catches flat replays, MN3 masks; see `LIVENESS_REPORT.md` section 3). Its score is
-the lower of the two p_real values. Needs the `minifasnet` extra and MN3's weights. It still uses the RetinaFace box,
-on which the rule accepted 19/30 genuine faces on AxonLabs, against 26/30 on the reshaped YuNet box.
+the lower of the two p_real values. Needs the `minifasnet` extra and MN3's weights. On AxonLabs, with the reshaped
+YuNet box the checker now uses, it caught 82/120 attacks and accepted 26/30 genuine faces.
 
 ### Retraining (notebooks)
 
