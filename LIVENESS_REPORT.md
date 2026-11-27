@@ -9,7 +9,7 @@
   - **The FFT colour-challenge analyzer** catches anything not physically in front of the phone *during this session*: replays, injected video, AI-generated video.
 - **MN3 (light-weight-face-anti-spoofing) and MiniFASNet miss different attacks.** On all 150 AxonLabs files MN3 catches 33/36 3D paper masks and half the textile ones, which MiniFASNet misses; MiniFASNet catches the screens, phones and cutouts MN3 lets through. Requiring both to say real catches 83/120 attack files (MiniFASNet alone: 30/120), but keeps MN3's 4/23 rejected genuine faces. See section 3.
 - **Neither the colour challenge nor MiniFASNet catches masks.** MiniFASNet missed all 10 mask videos in the sample. The colour challenge hasn't been tested on masks, and probably won't catch them either.
-- **YuNet should become the face detector for both.** It fixes MiniFASNet's false "no face" on 28% of real selfies.
+- **YuNet is now the face detector for both** (27 Nov 2026). It fixes MiniFASNet's false "no face" on 28% of real selfies.
 - **The FFT analyzer is implemented** (26 Nov 2026). The results below were produced with the same code, before it was moved into the repo.
 
 ---
@@ -59,8 +59,7 @@ The attack and selfie rows come from the AxonLabs Kaggle sample (CC BY-NC 4.0), 
 
 **Limits**
 - **It only knows flat replays.** It has never seen masks or synthetic faces.
-- **Its RetinaFace detector misses real faces.** It shrinks each image to about 192 px before looking.
-- **It depends on an old OpenCV feature.** RetinaFace needs OpenCV's Caffe loader, which forces OpenCV below version 5.
+- **Its original RetinaFace detector missed real faces** (it shrinks each image to about 192 px). Replaced by YuNet with the box reshaped to RetinaFace's proportions (section 4); the OpenCV < 5 pin it needed can now go once the tests pass on OpenCV 5.
 - **It's still a separate check.** Its verdict isn't combined with the colour challenge's yet.
 
 ## 3. MN3 (light-weight-face-anti-spoofing) and combining it with MiniFASNet
@@ -115,10 +114,11 @@ The attack and selfie rows come from the AxonLabs Kaggle sample (CC BY-NC 4.0), 
 - **This is the best combination so far:** the same attacks as AND on RetinaFace (82 vs 83), with 7 more genuine faces accepted, because none goes undetected.
 - **MiniFASNet loses nothing on YuNet's box**: identical attack results, and every genuine face accepted.
 - **The 4 remaining genuine rejects are all MN3's** (`Selfie_2`, `Selfie_4`, `Selfie_12`, `Real/1.jpg`).
+- **MN3 is sensitive to where the box sits.** On the spoof sample `images/sample/image_F2.jpg` its p_real swings from 0.32 to 0.99 when the box moves about 10 px; on the YuNet box it calls that spoof real. The ensemble still rejects it through MiniFASNet.
 
 **Limits**
 - **The genuine side is tiny and all still images:** 23 photos, no genuine video, while attacks are mostly videos. Part of MN3's gap may be image vs. video, not attack vs. real. Genuine phone videos are needed before choosing a rule.
-- **Not the repo's face detector:** MN3 was paired with OpenVINO's face detector in its demo; here it gets RetinaFace's box.
+- **Not the repo's face detector:** MN3 was paired with OpenVINO's face detector in its demo; here it gets RetinaFace's or YuNet's box.
 - **The rules were compared on the data they are reported on.** Fine for comparing rules; any tuned cut-off needs a separate test set.
 - MiniFASNet's verdict here is p_real > 0.5; the service takes the most likely of its 3 classes, which can differ on borderline frames.
 
@@ -152,8 +152,8 @@ YuNet's raw boxes are narrower (×0.87) and taller (×1.18) than RetinaFace's. W
 
 1. **Calibrate the FFT thresholds** the thresholds on real phone captures (real users and replays).
 2. **Fuse the two checks.** A colour-challenge failure must veto a high MiniFASNet score, as the GenAI video showed.
-3. **Switch MiniFASNet to the reshaped YuNet box**, after confirming on a larger set of real-user captures. That removes RetinaFace and the OpenCV < 5 pin.
+3. ~~Switch MiniFASNet to the reshaped YuNet box~~ **Done** (27 Nov 2026), for every backend. Still to do: confirm on real-user captures, then drop the OpenCV < 5 pin and the unused RetinaFace files.
 4. **Close the mask gap** with a model trained on mask attacks. Short term, MN3 with a veto (section 3) catches most 3D paper masks and about half the textile ones, but it must first be checked on genuine phone videos. AxonLabs' data covers masks, but its CC BY-NC licence rules out commercial use; a commercial licence or other data is needed.
-5. **Check the RetinaFace weights' licence** if they stay in use: some InsightFace models are non-commercial.
+5. ~~Check the RetinaFace weights' licence~~ No longer needed: the code doesn't use RetinaFace any more.
 
 **Evidence caveat:** apart from section 3 (all 150 files), most attack results come from 2 videos per attack type. They show patterns, not rates. A miss is solid evidence; a single success could be luck.
