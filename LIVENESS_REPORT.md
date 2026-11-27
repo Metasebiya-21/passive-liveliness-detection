@@ -59,7 +59,7 @@ The attack and selfie rows come from the AxonLabs Kaggle sample (CC BY-NC 4.0), 
 
 **Limits**
 - **It only knows flat replays.** It has never seen masks or synthetic faces.
-- **Its original RetinaFace detector missed real faces** (it shrinks each image to about 192 px). Replaced by YuNet with the box reshaped to RetinaFace's proportions (section 4); the OpenCV < 5 pin it needed can now go once the tests pass on OpenCV 5.
+- **Its original RetinaFace detector missed real faces** (it shrinks each image to about 192 px). Replaced by YuNet with the box reshaped to RetinaFace's proportions (section 4). RetinaFace and the OpenCV < 5 pin it needed are removed; every test passes on OpenCV 4.14 and 5.1.
 - **It's still a separate check.** Its verdict isn't combined with the colour challenge's yet.
 
 ## 3. MN3 (light-weight-face-anti-spoofing) and combining it with MiniFASNet
@@ -153,7 +153,7 @@ YuNet's raw boxes are narrower (×0.87) and taller (×1.18) than RetinaFace's. W
 
 1. **Calibrate the FFT thresholds** the thresholds on real phone captures (real users and replays).
 2. **Fuse the two checks.** A colour-challenge failure must veto a high MiniFASNet score, as the GenAI video showed.
-3. ~~Switch MiniFASNet to the reshaped YuNet box~~ **Done** (27 Nov 2026), for every backend. Still to do: confirm on real-user captures, then drop the OpenCV < 5 pin and the unused RetinaFace files.
+3. ~~Switch MiniFASNet to the reshaped YuNet box~~ **Done** (27 Nov 2026), for every backend. RetinaFace and the OpenCV < 5 pin are removed (tests pass on OpenCV 4.14 and 5.1). Still to do: confirm on real-user captures.
 4. **Close the mask gap** with a model trained on mask attacks. Short term, MN3 with a veto (section 3) catches most 3D paper masks and about half the textile ones, but it must first be checked on genuine phone videos. AxonLabs' data covers masks, but its CC BY-NC licence rules out commercial use; a commercial licence or other data is needed.
 5. ~~Check the RetinaFace weights' licence~~ No longer needed: the code doesn't use RetinaFace any more.
 
