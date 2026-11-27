@@ -15,4 +15,5 @@ RUN uv sync --frozen --no-dev --extra api
 RUN useradd --uid 10001 --no-create-home app && mkdir -p /app/var && chown app /app/var
 USER app
 EXPOSE 8000
+# --proxy-headers trusts only FORWARDED_ALLOW_IPS (env, default 127.0.0.1): set it to the proxy in front
 CMD ["uvicorn", "liveness_service.api.http.app:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

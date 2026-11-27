@@ -18,7 +18,11 @@ services:
 
   api:
     build: .
-    environment: *service-env
+    environment:
+      <<: *service-env
+      # proxies whose X-Forwarded-For uvicorn trusts for the client IP (rate limit per IP). Behind a load balancer set
+      # its address; left at 127.0.0.1, every client is rate limited as the proxy's IP. Never "*" on a public port.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
     ports: ["8000:8000"]
     volumes: ["uploads:/data:ro"]
     depends_on:
