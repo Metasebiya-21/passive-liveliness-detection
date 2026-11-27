@@ -16,6 +16,13 @@ SETTINGS_ENV = (
     "TUSD_URL",
     "TUSD_DATA_DIR",
     "AUDIT_DB_PATH",
+    "S3_BUCKET",
+    "S3_PREFIX",
+    "S3_ENDPOINT_URL",
+    "S3_REGION",
+    "S3_ACCESS_KEY_ID",
+    "S3_SECRET_ACCESS_KEY",
+    "FORWARDED_ALLOW_IPS",
 )
 
 

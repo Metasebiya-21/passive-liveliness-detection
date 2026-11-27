@@ -24,6 +24,7 @@ train = [
     "matplotlib>=3.11.2",
 ]
 api = [
+    "aiobotocore>=3.10.0",
     "fastapi",
     "httpx",  # proxies tus requests to tusd
     "hvac>=2.4.0",

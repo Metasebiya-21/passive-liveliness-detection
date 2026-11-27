@@ -34,6 +34,11 @@ services:
     environment:
       <<: *service-env
       AUDIT_DB_PATH: /app/var/audit.sqlite3
+      # move analysed videos to S3 (see .env.example); unset, they stay in the uploads volume
+      # S3_BUCKET: liveness-captures
+      # S3_ENDPOINT_URL: http://minio:9000
+      # S3_ACCESS_KEY_ID: ...
+      # S3_SECRET_ACCESS_KEY: ...
     volumes: ["uploads:/data:ro", "audit:/app/var"]
     depends_on:
       redis: {condition: service_healthy}

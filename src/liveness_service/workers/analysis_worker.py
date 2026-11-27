@@ -7,8 +7,10 @@ import asyncio
 import logging
 import signal
 
+from liveness_service.core import tusd_client
 from liveness_service.core.logger import LoggerProvider
 from liveness_service.core.redis import RedisManager
+from liveness_service.core.s3 import AsyncS3Client
 from liveness_service.core.settings import get_settings
 from liveness_service.ml.colour_challenge.regions import FaceRegions
 from liveness_service.repositories.audit_repository import SQLiteAuditStore
@@ -27,12 +29,20 @@ async def run():
     repository = SessionRepository(settings.session_ttl_seconds)
     redis = RedisManager(LoggerProvider(), settings).add(repository)
     await redis.connect()
+    storage = AsyncS3Client(settings) if settings.s3_bucket else None
+    if storage:
+        await storage.connect()
+    else:
+        logger.warning("S3_BUCKET unset: videos stay in tusd's directory after analysis")
+    tusd = tusd_client.create_client()
     analysis = AnalysisService(
         repository,
         SessionService(repository, settings),
         SQLiteAuditStore(settings.audit_db_path),
         settings,
         FaceRegions(settings.yunet_model_path, settings.yunet_score_threshold),
+        storage,
+        tusd,
     )
 
     stop = asyncio.Event()
@@ -45,6 +55,9 @@ async def run():
             if job:
                 await analysis.run(job)
     finally:
+        await tusd.aclose()
+        if storage:
+            await storage.close()
         await redis.disconnect()
 
 

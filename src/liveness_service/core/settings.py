@@ -110,6 +110,15 @@ class Settings(BaseSettings):
     verifier_pass_min_face_bg_ratio: PositiveFloat = 1.5
     audit_db_path: Path = Path("./var/audit.sqlite3")
 
+    # long-term video storage (worker): after analysis the video moves from tusd to S3. Unset s3_bucket: it stays
+    # in tusd's directory.
+    s3_bucket: str | None = None
+    s3_prefix: str = "captures/"  # object key: <prefix><session_id>
+    s3_endpoint_url: AnyHttpUrl | None = None  # MinIO or another S3-compatible store; unset: AWS
+    s3_region: str | None = None
+    s3_access_key_id: SecretStr | None = None  # unset: the default AWS credential chain (e.g. an IAM role)
+    s3_secret_access_key: SecretStr | None = None
+
     @classmethod
     def settings_customise_sources(
         cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
