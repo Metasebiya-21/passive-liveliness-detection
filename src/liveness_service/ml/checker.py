@@ -8,8 +8,7 @@ import cv2
 import numpy as np
 
 from liveness_service.exceptions import VideoUnreadableError
-from liveness_service.ml import RESOURCES
-from liveness_service.ml.detector import FaceDetector
+from liveness_service.ml.detector import YUNET_MODEL, FaceDetector
 
 DEFAULT_BACKEND = "minifasnet"
 
@@ -31,12 +30,11 @@ class VideoLivenessResult:
 
 
 class LivenessChecker:
-    def __init__(self, backend=DEFAULT_BACKEND, model_dir=None,
-                 detector_dir=RESOURCES / "detection_model", device_id=0):
+    def __init__(self, backend=DEFAULT_BACKEND, model_dir=None, detector_path=YUNET_MODEL, device_id=0):
         impl = importlib.import_module(f"liveness_service.ml.{backend}")
         model_dir = impl.MODEL_DIR if model_dir is None else model_dir
         self.backend, self.real_label = backend, impl.REAL_LABEL
-        self.detector = FaceDetector(detector_dir)
+        self.detector = FaceDetector(detector_path)
         self.models = impl.load(model_dir, device_id)
         if not self.models:
             raise FileNotFoundError(f"no {backend} model files in {model_dir}")
