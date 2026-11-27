@@ -70,7 +70,7 @@ src/liveness_service/
 │   └── minifasnet/        MiniFASNet: predictor, cropper, networks
 └── workers/               liveness-worker
 src/model_development/     notebooks to train, validate and test MiniFASNet
-resources/                 MiniFASNet weights, YuNet face detector (RetinaFace detector: unused, kept for comparison)
+resources/                 MiniFASNet weights, YuNet face detector
 tests/
 ```
 
