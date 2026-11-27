@@ -22,7 +22,3 @@ class HookEvent(BaseModel):
 class TusdHook(BaseModel):
     Type: str  # pre-create, post-receive, post-finish, post-terminate, ...
     Event: HookEvent = Field(default_factory=HookEvent)
-
-    def header(self, name):
-        """First value of a request header, or None."""
-        return (self.Event.HTTPRequest.Header.get(name) or [None])[0]

@@ -110,10 +110,11 @@ class SessionService:
             session = await self.repo.get(session_id)  # re-read after subscribing so no status change is missed
             if session is None:
                 raise SessionGone("session expired")
-            if session["status"] == SessionStatus.DONE:
+            if SessionStatus(session["status"]).finished:  # FAILED too: its `done` may have been published already
                 yield "done", Done(decision=session["result"]["decision"])
                 return
             start_ms = float(session["capture_started_at_ms"])
+            expires_ms = int(session["expires_at"]) * 1000
             next_index = int(session["revealed_index"]) + 1
             if next_index < len(steps):
                 yield "capture", Capture(lead_in_ms=max(0, int(start_ms - now_ms())), steps=len(steps))
@@ -143,6 +144,8 @@ class SessionService:
                     await self.repo.update(session_id, revealed_index=next_index)
                     next_index += 1
                 elif now_ms() >= keepalive_at:
+                    if now_ms() >= expires_ms:
+                        return  # the token expired: nothing more can happen on this session
                     yield None
                     keepalive_at = now_ms() + s.keepalive_seconds * 1000
 

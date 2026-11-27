@@ -3,7 +3,6 @@
 import logging
 import time
 
-from liveness_service.core.settings import get_settings
 from liveness_service.enums import Decision, SessionStatus
 from liveness_service.exceptions import SessionConflict, SessionGone
 from liveness_service.schemas.outbound.liveness import Uploaded, UploadProgress
@@ -48,10 +47,7 @@ class UploadService:
     async def finished(self, session_id, upload_id):
         if not await self._owned(session_id, upload_id):
             return
-        tus_url = f"{str(get_settings().tusd_url).rstrip('/')}/{upload_id}"
-        if await self.repo.advance_status(
-            session_id, SessionStatus.UPLOADED, tus_url=tus_url, uploaded_at=int(time.time())
-        ):
+        if await self.repo.advance_status(session_id, SessionStatus.UPLOADED, uploaded_at=int(time.time())):
             await self.repo.publish(session_id, "uploaded", Uploaded())
             await self.repo.enqueue_analysis({"session_id": session_id, "upload_id": upload_id})
 
