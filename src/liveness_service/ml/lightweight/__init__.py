@@ -10,6 +10,7 @@ from liveness_service.ml import RESOURCES
 MODEL_DIR = RESOURCES / "lightweight"
 REAL_LABEL = 0  # classes: 0 = real, 1 = spoof
 SIZE = 128
+EXPAND = (1.1, 1.05)  # demo_tools/wrapers.py FaceDetector.expand_ratio: box width, height
 # input normalisation of the MN3 training config (img_norm_cfg), applied to 0-1 RGB
 MEAN = np.array([0.5931, 0.4690, 0.4229])
 STD = np.array([0.2471, 0.2214, 0.2157])
@@ -20,9 +21,11 @@ class MN3Model:
         self.net = cv2.dnn.readNetFromONNX(str(path))
 
     def crop(self, image, bbox):
-        """The face box itself (no margin, as in the repo's demo), resized to SIZE x SIZE. Stays BGR uint8."""
+        """The face box widened by EXPAND (as the repo's demo does), resized to SIZE x SIZE. Stays BGR uint8."""
         x, y, w, h = bbox
-        return cv2.resize(image[max(0, y):y + h, max(0, x):x + w], (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
+        dw, dh = w * (EXPAND[0] - 1) / 2, h * (EXPAND[1] - 1) / 2
+        face = image[max(0, int(y - dh)):int(y + h + dh), max(0, int(x - dw)):int(x + w + dw)]
+        return cv2.resize(face, (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
 
     def predict(self, patch):
         """patch: BGR uint8 SIZE x SIZE. Returns [p_real, p_spoof] (the export ends in a softmax)."""
