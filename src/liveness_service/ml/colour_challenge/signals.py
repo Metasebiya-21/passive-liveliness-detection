@@ -9,12 +9,12 @@ Conventions used by every function here:
 - colour traces are (N, 3) float arrays, columns R, G, B;
 - "chromaticity" means colour with brightness removed: each channel divided by R+G+B, so rows sum to 1.
 
-LEARNING MODE: the four functions marked TODO are yours. tests/test_colour_signals.py has a failing test for
-each, with hints. Everything else here is implemented and uses them.
+chromaticity, expected_signal, best_lag_correlation and step_match_rate are covered by tests/test_colour_signals.py.
 """
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.signal import correlate, correlation_lags
 
 from liveness_service.enums import CheckOutcome
 
@@ -39,7 +39,6 @@ class VerifierConfig:
 
 
 # ---------------------------------------------------------------------------------------------------------
-# TODO 1/4
 def chromaticity(rgb):
     """Convert mean RGB per frame to chromaticity (brightness removed).
 
@@ -49,10 +48,14 @@ def chromaticity(rgb):
 
     Why: a face getting brighter overall (someone turned on a lamp) must not look like a colour change.
     """
-    raise NotImplementedError("TODO 1/4: chromaticity")
+    rgb = np.asarray(rgb, float)
+    total = rgb.sum(axis=1, keepdims=True)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        out = rgb / total
+    out[~(total[:, 0] > 0)] = np.nan   # also catches NaN totals
+    return out
 
 
-# TODO 2/4
 def expected_signal(t_ms, shown):
     """What the face 'should' look like: the screen's chromaticity at each time in t_ms.
 
@@ -62,10 +65,15 @@ def expected_signal(t_ms, shown):
 
     Reuse chromaticity() for the step colours.
     """
-    raise NotImplementedError("TODO 2/4: expected_signal")
+    t_ms = np.asarray(t_ms, float)
+    starts = np.array([s.shown_at_ms for s in shown], float)
+    colours = chromaticity(np.array([s.rgb for s in shown], float))
+    idx = np.searchsorted(starts, t_ms, side="right") - 1   # last step that started at or before t
+    out = np.full((len(t_ms), 3), np.nan)
+    out[idx >= 0] = colours[idx[idx >= 0]]
+    return out
 
 
-# TODO 3/4
 def best_lag_correlation(observed, expected, rate_hz, max_lag_ms):
     """Find how late the face follows the screen, and how well.
 
@@ -78,10 +86,26 @@ def best_lag_correlation(observed, expected, rate_hz, max_lag_ms):
     mean, divide by the std) so the result is a correlation coefficient, not a raw dot product; skip channels
     whose std is 0; average the per-channel correlations at each lag.
     """
-    raise NotImplementedError("TODO 3/4: best_lag_correlation")
+    n = len(observed)
+    max_lag = int(round(max_lag_ms * rate_hz / 1000))
+    lags = correlation_lags(n, n, mode="full")
+    keep = (lags >= 0) & (lags <= max_lag)
+    total, used = np.zeros(int(keep.sum())), 0
+    for c in range(observed.shape[1]):
+        o, e = observed[:, c], expected[:, c]
+        if o.std() == 0 or e.std() == 0:
+            continue
+        o, e = (o - o.mean()) / o.std(), (e - e.mean()) / e.std()
+        # full[k] at lag L = sum_n o[n + L] * e[n]; divide by the overlap to get a correlation coefficient
+        total += correlate(o, e, mode="full", method="fft")[keep] / (n - lags[keep])
+        used += 1
+    if used == 0:
+        return 0.0, 0.0
+    total /= used
+    best = int(np.argmax(total))
+    return best * 1000 / rate_hz, float(total[best])
 
 
-# TODO 4/4
 def step_match_rate(t_ms, observed, shown, lag_ms, window_ms):
     """Share of colour changes the face actually followed.
 
@@ -93,7 +117,19 @@ def step_match_rate(t_ms, observed, shown, lag_ms, window_ms):
       - it matches if the two deltas point the same way: their dot product is > 0.
     Skip changes where either window has no valid frames. Returns matches / changes checked (0.0 if none).
     """
-    raise NotImplementedError("TODO 4/4: step_match_rate")
+    valid = ~np.isnan(observed).any(axis=1)
+    colours = chromaticity(np.array([s.rgb for s in shown], float))
+    checked = matched = 0
+    for i in range(1, len(shown)):
+        at = shown[i].shown_at_ms + lag_ms
+        before = valid & (t_ms >= at - window_ms) & (t_ms < at)
+        after = valid & (t_ms >= at) & (t_ms < at + window_ms)
+        if not before.any() or not after.any():
+            continue
+        delta_observed = observed[after].mean(axis=0) - observed[before].mean(axis=0)
+        checked += 1
+        matched += float(np.dot(delta_observed, colours[i] - colours[i - 1])) > 0
+    return matched / checked if checked else 0.0
 
 
 # ---------------------------------------------------------------------------------------------------------

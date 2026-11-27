@@ -1,9 +1,6 @@
 """Colour-challenge signal processing.
 
-LEARNING MODE: the tests marked TODO fail until you implement the matching function in
-src/liveness_service/ml/colour_challenge/signals.py. Run just these with:
-    uv run pytest tests/test_colour_signals.py -q
-Work top to bottom: each function builds on the ones above it.
+One section per function in src/liveness_service/ml/colour_challenge/signals.py, then the whole verifier.
 """
 import numpy as np
 import pytest
@@ -21,7 +18,7 @@ CONFIG = VerifierConfig(resample_hz=30, max_lag_ms=300, step_window_ms=150, min_
 THIRD = 1 / 3
 
 
-# --- TODO 1/4: chromaticity --------------------------------------------------------------------------------
+# --- chromaticity --------------------------------------------------------------------------------------------
 # Hint: divide each row by its own sum. keepdims=True on the sum keeps the shapes broadcastable.
 
 def test_chromaticity_removes_brightness():
@@ -36,7 +33,7 @@ def test_chromaticity_black_and_missing_rows_are_nan():
     np.testing.assert_allclose(out[2], [0.25, 0.25, 0.5])
 
 
-# --- TODO 2/4: expected_signal ------------------------------------------------------------------------------
+# --- expected_signal -----------------------------------------------------------------------------------------
 # Hint: np.searchsorted(starts, t, side="right") - 1 gives, for every t, the index of the step on screen.
 
 def test_expected_signal_holds_each_colour_until_the_next():
@@ -47,7 +44,7 @@ def test_expected_signal_holds_each_colour_until_the_next():
     np.testing.assert_allclose(out[3:], [[0, 0, 1]] * 2)     # blue, held
 
 
-# --- TODO 3/4: best_lag_correlation -------------------------------------------------------------------------
+# --- best_lag_correlation ------------------------------------------------------------------------------------
 # Hint: scipy.signal.correlation_lags(n, n) tells you which lag each entry of correlate(..., "full") is.
 # Divide by the number of overlapping samples (n - lag) so long and short lags are comparable.
 
@@ -80,7 +77,7 @@ def test_best_lag_skips_flat_channels():
     assert lag_ms == 0 and corr == pytest.approx(1, abs=0.01)
 
 
-# --- TODO 4/4: step_match_rate ------------------------------------------------------------------------------
+# --- step_match_rate -----------------------------------------------------------------------------------------
 # Hint: boolean masks on t_ms pick the frames in each window; np.dot(delta_observed, delta_expected) > 0.
 
 def test_step_match_rate_counts_followed_changes():
@@ -93,7 +90,7 @@ def test_step_match_rate_counts_followed_changes():
     assert step_match_rate(t, inverted, steps, lag_ms=80, window_ms=150) == pytest.approx(0.0)
 
 
-# --- the whole verifier, on synthetic captures (pass once the four TODOs are done) ------------------------
+# --- the whole verifier, on synthetic captures ------------------------
 
 def test_real_face_following_the_sequence_passes():
     steps = shown(SEQUENCE_A)

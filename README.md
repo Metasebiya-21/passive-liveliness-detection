@@ -53,10 +53,9 @@ Vault KV v2 secret (keys are the lowercase setting names), and the service refus
 `liveness_api_key` and `session_secret`. Finished sessions are audited (decision, scores, timings, no media) in
 SQLite (`AUDIT_DB_PATH`).
 
-**Colour-challenge verifier (learning mode):** the signal processing in
+**Colour-challenge verifier:** the signal processing is in
 `src/liveness_service/ml/colour_challenge/signals.py` (chromaticity, expected signal, FFT cross-correlation,
-per-step match) is left as TODO. `uv run pytest tests/test_colour_signals.py` shows what to implement; until then
-the worker answers `retry`. Thresholds are tuned on synthetic data only: recalibrate on real phone captures.
+per-step match), tested by `tests/test_colour_signals.py`. Thresholds are tuned on synthetic data only: recalibrate on real phone captures.
 
 ## Layout
 
@@ -110,6 +109,15 @@ Data goes in `datasets/rgb_image/{train,val,test}/<patch_info>/{0,1,2}/` (see `d
 `patch_info` is `<scale>_<height>x<width>`, e.g. `2.7_80x80`, or `org_1_80x60` for the whole image resized.
 
 ![patch examples](https://github.com/minivision-ai/Silent-Face-Anti-Spoofing/blob/master/images/patch_demo.png)
+
+### Demos on the AxonLabs dataset
+
+Download it with `scripts/download_axondata.py` into `datasets/axondata/` (CC BY-NC 4.0, non-commercial; faces are
+personal data, so don't commit outputs). Needs `uv sync --extra train --extra api`.
+- `src/model_development/demo/minifasnet.ipynb`: one frame step by step (face box, each model's crop and
+  probabilities), then verdicts for every attack type
+- `src/model_development/demo/colour_check.ipynb`: regions, colour traces, a session's sequence, scores and decision,
+  as recorded and with simulated screen light
 
 ## Credits
 
