@@ -90,6 +90,18 @@ The attack and selfie rows come from the AxonLabs Kaggle sample (CC BY-NC 4.0), 
 - **Averaging doesn't work:** MiniFASNet gives masks p_real ≈ 1.00, so it outvotes MN3. Only rules that let MN3 veto keep the mask catches.
 - **Latex masks beat both** (0/10).
 
+**MN3 with YuNet's face box instead of RetinaFace's** (same frames; here a genuine file with no face found counts as rejected, so out of 30)
+
+| MN3 on | Attacks caught (120) | Genuine accepted (30) | Files with no face found |
+|---|---|---|---|
+| RetinaFace box | 73 | 19 | 7 |
+| YuNet box | **83** | 23 | 0 |
+| YuNet box reshaped to RetinaFace proportions | 77 | **26** | 0 |
+
+- **Most of the gain is finding the face:** YuNet finds all 7 selfies RetinaFace misses. MN3 itself still rejects 4 genuine photos on the reshaped box (`Selfie_2`, `Selfie_4`, `Selfie_12`, `Real/1.jpg`), so the box shape fixes only part of its false rejects.
+- **The tighter raw YuNet box catches more attacks but rejects more genuine faces**: the same trade as moving a cut-off.
+- **YuNet must run on a downscaled frame.** On 4K frames where the face fills the picture it finds nothing (53 of 150 files); with the frame shrunk to 640 px on its longest side it finds a face in all 150. `colour_challenge/regions.py` runs YuNet at full resolution, so 4K uploads would hit the same problem there.
+
 **Limits**
 - **The genuine side is tiny and all still images:** 23 photos, no genuine video, while attacks are mostly videos. Part of MN3's gap may be image vs. video, not attack vs. real. Genuine phone videos are needed before choosing a rule.
 - **Not the repo's face detector:** MN3 was paired with OpenVINO's face detector in its demo; here it gets RetinaFace's box.
