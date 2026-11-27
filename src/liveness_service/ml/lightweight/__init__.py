@@ -1,5 +1,6 @@
 """MN3 from kprokofi/light-weight-face-anti-spoofing: a MobileNetV3 trained on CelebA-Spoof, one model on the face
 box. Runs its ONNX export (anti-spoof-mn3.onnx) with OpenCV DNN, so it needs no torch and runs on CPU only."""
+
 from pathlib import Path
 
 import cv2
@@ -24,7 +25,7 @@ class MN3Model:
         """The face box widened by EXPAND (as the repo's demo does), resized to SIZE x SIZE. Stays BGR uint8."""
         x, y, w, h = bbox
         dw, dh = w * (EXPAND[0] - 1) / 2, h * (EXPAND[1] - 1) / 2
-        face = image[max(0, int(y - dh)):int(y + h + dh), max(0, int(x - dw)):int(x + w + dw)]
+        face = image[max(0, int(y - dh)) : int(y + h + dh), max(0, int(x - dw)) : int(x + w + dw)]
         return cv2.resize(face, (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
 
     def predict(self, patch):

@@ -21,11 +21,14 @@ def checker():
 
 # scores recorded on the reshaped YuNet box (OpenCV 4.x); the tolerance allows ~1px box shifts across OpenCV
 # versions but catches real breakage. On upstream's RetinaFace box they were 0.732, 0.817, 0.994.
-@pytest.mark.parametrize("name, is_real, score", [
-    ("image_F1.jpg", False, 0.566),
-    ("image_F2.jpg", False, 0.977),
-    ("image_T1.jpg", True, 0.992),
-])
+@pytest.mark.parametrize(
+    "name, is_real, score",
+    [
+        ("image_F1.jpg", False, 0.566),
+        ("image_F2.jpg", False, 0.977),
+        ("image_T1.jpg", True, 0.992),
+    ],
+)
 def test_sample_images(checker, name, is_real, score):
     result = checker.check(cv2.imread(str(SAMPLES / name)))
     assert result.is_real == is_real

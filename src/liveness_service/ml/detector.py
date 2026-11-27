@@ -1,4 +1,5 @@
 """Face detection with YuNet (OpenCV): the most confident face in a BGR image."""
+
 import cv2
 import numpy as np
 

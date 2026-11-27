@@ -1,5 +1,6 @@
 """LivenessChecker: the one class a caller needs. detect face -> crop per model -> average the models' votes.
 The anti-spoofing implementation is a subpackage of liveness_service.ml, picked by name (see ml/__init__.py)."""
+
 import importlib
 import threading
 from dataclasses import dataclass
@@ -16,15 +17,15 @@ DEFAULT_BACKEND = "ensemble"
 @dataclass
 class LivenessResult:
     is_real: bool
-    score: float      # averaged probability of the winning class
-    label: int        # winning class; real when it equals the backend's REAL_LABEL
-    bbox: list        # [x, y, w, h] of the face that was checked
+    score: float  # averaged probability of the winning class
+    label: int  # winning class; real when it equals the backend's REAL_LABEL
+    bbox: list  # [x, y, w, h] of the face that was checked
 
 
 @dataclass
 class VideoLivenessResult:
-    is_real: bool          # more than half of the frames with a face were judged real
-    real_ratio: float      # share of frames with a face that were judged real
+    is_real: bool  # more than half of the frames with a face were judged real
+    real_ratio: float  # share of frames with a face that were judged real
     frames_with_face: int
     frames_sampled: int
 
@@ -75,5 +76,9 @@ class LivenessChecker:
             return None
         real = sum(r.is_real for r in faces)
         # strict majority: a tie counts as fake
-        return VideoLivenessResult(is_real=real * 2 > len(faces), real_ratio=real / len(faces),
-                                   frames_with_face=len(faces), frames_sampled=sampled)
+        return VideoLivenessResult(
+            is_real=real * 2 > len(faces),
+            real_ratio=real / len(faces),
+            frames_with_face=len(faces),
+            frames_sampled=sampled,
+        )
