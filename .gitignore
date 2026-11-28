@@ -9,16 +9,13 @@ var/
 saved_logs/
 datasets/*
 !datasets/README.md
-images/logo.jpg
-images/demo.gif
-images/设置阈值.png
-images/静默活体APK.jpeg
-images/sample/*_result.jpg
+*.jpg
+*.gif
+*.png
+*.jpeg
 
 # demo notebook output (contains faces)
-src/model_development/demo/annotated.mp4
+*.mp4
 .DS_Store
 # kprokofi light-weight-face-anti-spoofing download (zips, weights); the ONNX model used goes in resources/
 light-weight-face-anti-spoofing-model-and-weight/
-# MN3 ONNX weights for the lightweight backend (download, see README)
-resources/lightweight/*.onnx

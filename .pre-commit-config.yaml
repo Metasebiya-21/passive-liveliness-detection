@@ -9,8 +9,9 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
-      - id: check-added-large-files  # catches capture videos and notebooks saved with big outputs; weights are ~1.8 MB
+      - id: check-added-large-files  # catches capture videos and notebooks saved with big outputs
         args: [--maxkb=2048]
+        exclude: ^resources/  # model weights live here on purpose (MN3 is 12 MB)
       - id: detect-private-key
       - id: check-merge-conflict
       - id: check-yaml
