@@ -7,17 +7,7 @@ data/
 var/
 .ipynb_checkpoints/
 saved_logs/
-*.mp4
-*.MOV
-*.png
-*.jpg
-*.zip
-*.gif
-.DS_Store
 datasets/*
-<<<<<<< HEAD
-datasets/README.md
-=======
 !datasets/README.md
 images/logo.jpg
 images/demo.gif
@@ -30,9 +20,5 @@ src/model_development/demo/annotated.mp4
 .DS_Store
 # kprokofi light-weight-face-anti-spoofing download (zips, weights); the ONNX model used goes in resources/
 light-weight-face-anti-spoofing-model-and-weight/
-<<<<<<< HEAD
->>>>>>> 0d81d26 (Implement the colour-challenge signal functions; add AxonLabs demos)
-=======
 # MN3 ONNX weights for the lightweight backend (download, see README)
 resources/lightweight/*.onnx
->>>>>>> 12ee9b6 (Add the light-weight-face-anti-spoofing (MN3) backend for review)
